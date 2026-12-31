@@ -15,6 +15,10 @@ export function asRecord(data: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+export function messageId(value: unknown): string | undefined {
+  return typeof value === "string" || typeof value === "number" ? String(value) : undefined;
+}
+
 /** Builds an error that quotes the provider's own code and text. */
 export function rejection(
   provider: string,

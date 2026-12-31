@@ -1,8 +1,9 @@
 import type { ProviderAdapter, TwilioConfig } from "../types";
 import { createEnvReader } from "../core/env";
+import { toE164 } from "../core/phone";
 import { isSmsError, SmsError, type SmsErrorDetail } from "../core/errors";
 import { basicAuth } from "../core/http";
-import { asRecord, missingConfig, rejection } from "../core/provider";
+import { asRecord, missingConfig, rejection, messageId } from "../core/provider";
 
 export const twilio: ProviderAdapter<TwilioConfig> = {
   id: "twilio",
@@ -10,7 +11,8 @@ export const twilio: ProviderAdapter<TwilioConfig> = {
     const readEnv = createEnvReader(env);
     const accountSid = config?.accountSid ?? readEnv("TWILIO_ACCOUNT_SID");
     const authToken = config?.authToken ?? readEnv("TWILIO_AUTH_TOKEN");
-    const from = config?.from ?? readEnv("TWILIO_FROM");
+    const from =
+      message.senderId ?? config?.from ?? readEnv("TWILIO_FROM") ?? readEnv("SMS_SENDER_ID");
     const baseUrl =
       config?.apiBaseUrl ?? readEnv("TWILIO_API_BASE_URL") ?? "https://api.twilio.com";
 
@@ -30,7 +32,7 @@ export const twilio: ProviderAdapter<TwilioConfig> = {
             Authorization: authorization,
             "Content-Type": "application/x-www-form-urlencoded",
           },
-          body: new URLSearchParams({ To: to, From: from, Body: message.message }).toString(),
+          body: new URLSearchParams({ To: toE164(to), From: from, Body: message.message }).toString(),
         },
         [authToken, authorization]
       );
@@ -43,7 +45,13 @@ export const twilio: ProviderAdapter<TwilioConfig> = {
 
     if (message.to.length === 1) {
       const exchange = await sendOne(message.to[0]);
-      return { success: true, provider: "twilio", statusCode: exchange.status, data: exchange.data };
+      return {
+        success: true,
+        provider: "twilio",
+        statusCode: exchange.status,
+        data: exchange.data,
+        messageId: messageId(asRecord(exchange.data)?.sid),
+      };
     }
 
     // One failure must not hide which recipients were already sent to.

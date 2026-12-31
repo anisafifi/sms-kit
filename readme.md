@@ -59,6 +59,41 @@ sendSms({
 });
 ```
 
+## Switching Providers
+
+```ts
+import { createSms } from "sms-kit";
+
+const sms = createSms({ env });
+await sms.send({ to: ["01712345678"], message: "Hello" });
+```
+
+```env
+SMS_PROVIDER=bulksmsbd
+SMS_SENDER_ID=MyBrand
+
+# Keep credentials for each provider you might use
+BULKSMSBD_API_KEY=...
+SMSNETBD_API_KEY=...
+```
+
+Change `SMS_PROVIDER` to switch; the code stays the same. You can also pass `provider` and per-provider settings:
+
+```ts
+createSms({ provider: "twilio", providers: { twilio: { from: "+15005550006" } }, env });
+```
+
+What stays the same across providers:
+
+- The call, the result shape, error codes and logging.
+- `messageId`, where the provider returns one (not Automas).
+- Sender: `message.senderId`, then provider config, then the provider's env name, then `SMS_SENDER_ID`.
+- Bangladeshi numbers: `01XXXXXXXXX`, `8801XXXXXXXXX` and `+8801XXXXXXXXX` work with the four Bangladeshi gateways. Twilio accepts the last two. Use `+` and the country code for other countries.
+
+What can still differ: approved sender IDs, message length and Unicode pricing, coverage, and scheduling options. `messagebird`, `smsto`, `textlocal` and `bulksms` cannot send yet.
+
+`createSms` and `sendSms` bundle every provider. For a smaller bundle, use `createSmsClient`.
+
 ## Tree Shaking
 
 `sendSms` picks a provider by id, so it bundles all of them. To bundle only the one you use:

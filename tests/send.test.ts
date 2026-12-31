@@ -37,7 +37,7 @@ describe("sending", () => {
     const auth = new Headers(init?.headers).get("Authorization")!;
     const bytes = Uint8Array.from(atob(auth.slice(6)), (c) => c.charCodeAt(0));
     expect(new TextDecoder().decode(bytes)).toBe("AC1:tök");
-    expect(new URLSearchParams(String(init?.body)).get("To")).toBe("8801700000000");
+    expect(new URLSearchParams(String(init?.body)).get("To")).toBe("+8801700000000");
   });
 
   it("works through createSmsClient", async () => {

@@ -99,7 +99,8 @@ export type ProviderConfigMap = {
 
 export type SendSmsOptions<TProvider extends SmsProviderId = SmsProviderId> =
   SendSettings<ProviderConfigMap[TProvider]> & {
-    provider: TProvider;
+    /** Default: the SMS_PROVIDER env value. */
+    provider?: TProvider;
     message: SmsMessage;
   };
 
@@ -111,6 +112,8 @@ export type SmsResponse = {
   error?: string;
   errorDetail?: SmsErrorDetail;
   statusCode?: number;
+  /** The provider's id for the message, when it returns one. */
+  messageId?: string;
   /** Exact provider responses, one per HTTP request. */
   responses?: ProviderResponse[];
 };

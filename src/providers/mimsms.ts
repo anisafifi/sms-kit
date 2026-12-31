@@ -1,7 +1,8 @@
 import type { MimSmsConfig, ProviderAdapter } from "../types";
 import { createEnvReader } from "../core/env";
+import { toBdFormat } from "../core/phone";
 import { basicAuth } from "../core/http";
-import { asRecord, missingConfig, rejection, unreadable } from "../core/provider";
+import { asRecord, missingConfig, rejection, unreadable, messageId } from "../core/provider";
 
 export const mimsms: ProviderAdapter<MimSmsConfig> = {
   id: "mimsms",
@@ -14,7 +15,8 @@ export const mimsms: ProviderAdapter<MimSmsConfig> = {
       config?.senderName ??
       config?.senderId ??
       readEnv("MIMSMS_SENDER_NAME") ??
-      readEnv("MIMSMS_SENDER_ID");
+      readEnv("MIMSMS_SENDER_ID") ??
+      readEnv("SMS_SENDER_ID");
 
     if (!username) throw missingConfig("MiMSMS", "username", "MIMSMS_USERNAME");
     if (!apiKey) throw missingConfig("MiMSMS", "apiKey", "MIMSMS_API_KEY");
@@ -42,7 +44,7 @@ export const mimsms: ProviderAdapter<MimSmsConfig> = {
         body: JSON.stringify({
           UserName: username,
           Apikey: apiKey,
-          MobileNumber: message.to.join(","),
+          MobileNumber: message.to.map(toBdFormat).join(","),
           CampaignId: config?.campaignId ?? readEnv("MIMSMS_CAMPAIGN_ID") ?? null,
           SenderName: senderName,
           TransactionType:
@@ -67,6 +69,12 @@ export const mimsms: ProviderAdapter<MimSmsConfig> = {
       throw rejection("MiMSMS", exchange, body.statusCode, providerMessage, "PROVIDER_REJECTED");
     }
 
-    return { success: true, provider: "mimsms", statusCode: exchange.status, data: exchange.data };
+    return {
+      success: true,
+      provider: "mimsms",
+      statusCode: exchange.status,
+      data: exchange.data,
+      messageId: messageId(body.trxnId),
+    };
   },
 };

@@ -1,23 +1,59 @@
-import type { SendSmsOptions, SmsProviderId, SmsResponse } from "../types";
+import type {
+  ProviderConfigMap,
+  SendSmsOptions,
+  SmsMessage,
+  SmsProviderId,
+  SmsResponse,
+} from "../types";
 import { getProviderAdapter, providerIds } from "../providers/registry";
-import { dispatch, failure } from "./dispatch";
+import { dispatch, failure, type SendSettings } from "./dispatch";
+import { createEnvReader } from "./env";
 import { SmsError } from "./errors";
 
-/** Picks a provider by id. Convenient, but bundles every provider. */
-export async function sendSms<TProvider extends SmsProviderId>(
-  options: SendSmsOptions<TProvider>
-): Promise<SmsResponse> {
-  const providerId = options?.provider;
-  if (!providerId) {
-    return failure("unknown", new SmsError("INVALID_OPTIONS", "Provider is required.").detail);
+type Options = Omit<SendSettings<never>, "config"> & {
+  provider?: SmsProviderId;
+  message: SmsMessage;
+  config?:
+    | ProviderConfigMap[SmsProviderId]
+    | ((provider: SmsProviderId) => ProviderConfigMap[SmsProviderId] | undefined);
+};
+
+/** Shared by `sendSms` and `createSms`. */
+export async function sendByProvider(options: Options): Promise<SmsResponse> {
+  const invalid = (message: string) =>
+    failure("unknown", new SmsError("INVALID_OPTIONS", message).detail);
+  if (!options) return invalid("Options are required.");
+
+  const { provider, message, config, ...settings } = options;
+  let id: SmsProviderId | undefined;
+  try {
+    id = (provider ??
+      createEnvReader(settings.env)("SMS_PROVIDER")?.trim().toLowerCase()) as
+      | SmsProviderId
+      | undefined;
+  } catch (error) {
+    return invalid(`Could not read SMS_PROVIDER: ${String(error)}`);
   }
+  if (!id) return invalid("Provider is required. Pass `provider` or set SMS_PROVIDER.");
 
   // includes(), so ids like "toString" do not match inherited properties.
-  if (!providerIds.includes(providerId)) {
-    const message = `Provider "${providerId}" is not supported. Use one of: ${providerIds.join(", ")}.`;
-    return failure(providerId, new SmsError("UNSUPPORTED_PROVIDER", message).detail);
+  if (!providerIds.includes(id)) {
+    const text = `Provider "${id}" is not supported. Use one of: ${providerIds.join(", ")}.`;
+    return failure(id, new SmsError("UNSUPPORTED_PROVIDER", text).detail);
   }
 
-  const { message, ...settings } = options;
-  return dispatch(getProviderAdapter(providerId), message, settings);
+  return dispatch(getProviderAdapter(id), message, {
+    ...settings,
+    config: typeof config === "function" ? config(id) : config,
+  });
+}
+
+/**
+ * Sends through `options.provider`, or SMS_PROVIDER when it is omitted.
+ * Convenient, but bundles every provider.
+ */
+export function sendSms<TProvider extends SmsProviderId>(
+  options: SendSmsOptions<TProvider>
+): Promise<SmsResponse> {
+  return sendByProvider(options);
 }

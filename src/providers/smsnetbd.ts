@@ -1,7 +1,8 @@
 import type { ProviderAdapter, SmsNetBdConfig } from "../types";
 import { createEnvReader } from "../core/env";
+import { toBdFormat } from "../core/phone";
 import type { SmsErrorCode } from "../core/errors";
-import { asRecord, missingConfig, rejection, unreadable } from "../core/provider";
+import { asRecord, missingConfig, rejection, unreadable, messageId } from "../core/provider";
 
 const ERROR_CODES: Record<string, SmsErrorCode> = {
   "403": "AUTH_FAILED",
@@ -20,8 +21,12 @@ export const smsnetbd: ProviderAdapter<SmsNetBdConfig> = {
     const payload = {
       api_key: apiKey,
       msg: message.message,
-      to: message.to.join(","),
-      sender_id: message.senderId ?? config?.senderId ?? readEnv("SMSNETBD_SENDER_ID"),
+      to: message.to.map(toBdFormat).join(","),
+      sender_id:
+        message.senderId ??
+        config?.senderId ??
+        readEnv("SMSNETBD_SENDER_ID") ??
+        readEnv("SMS_SENDER_ID"),
       schedule: config?.schedule ?? readEnv("SMSNETBD_SCHEDULE"),
       content_id: config?.contentId ?? readEnv("SMSNETBD_CONTENT_ID"),
     };
@@ -44,6 +49,12 @@ export const smsnetbd: ProviderAdapter<SmsNetBdConfig> = {
       throw rejection("sms.net.bd", exchange, code, body?.msg, ERROR_CODES[String(code)] ?? "PROVIDER_REJECTED");
     }
 
-    return { success: true, provider: "smsnetbd", statusCode: exchange.status, data: exchange.data };
+    return {
+      success: true,
+      provider: "smsnetbd",
+      statusCode: exchange.status,
+      data: exchange.data,
+      messageId: messageId(asRecord(body?.data)?.request_id),
+    };
   },
 };

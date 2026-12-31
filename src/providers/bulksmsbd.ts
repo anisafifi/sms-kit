@@ -1,7 +1,8 @@
 import type { BulkSmsBdConfig, ProviderAdapter } from "../types";
 import { createEnvReader } from "../core/env";
+import { toBdFormat } from "../core/phone";
 import type { SmsErrorCode } from "../core/errors";
-import { asRecord, missingConfig, rejection, unreadable } from "../core/provider";
+import { asRecord, missingConfig, rejection, unreadable, messageId } from "../core/provider";
 
 const ERROR_CODES: Record<string, SmsErrorCode> = {
   "1007": "INSUFFICIENT_BALANCE",
@@ -14,7 +15,11 @@ export const bulksmsbd: ProviderAdapter<BulkSmsBdConfig> = {
   async send({ message, config, env, request }) {
     const readEnv = createEnvReader(env);
     const apiKey = config?.apiKey ?? readEnv("BULKSMSBD_API_KEY");
-    const senderId = message.senderId ?? config?.senderId ?? readEnv("BULKSMSBD_SENDER_ID");
+    const senderId =
+      message.senderId ??
+      config?.senderId ??
+      readEnv("BULKSMSBD_SENDER_ID") ??
+      readEnv("SMS_SENDER_ID");
     const url =
       config?.apiBaseUrl ??
       readEnv("BULKSMSBD_API_BASE_URL") ??
@@ -31,7 +36,7 @@ export const bulksmsbd: ProviderAdapter<BulkSmsBdConfig> = {
         body: new URLSearchParams({
           api_key: apiKey,
           type: "text",
-          number: message.to.join(","),
+          number: message.to.map(toBdFormat).join(","),
           senderid: senderId,
           message: message.message,
         }).toString(),
@@ -48,6 +53,12 @@ export const bulksmsbd: ProviderAdapter<BulkSmsBdConfig> = {
       throw rejection("BulkSMSBD", exchange, code, text, ERROR_CODES[String(code)] ?? "PROVIDER_REJECTED");
     }
 
-    return { success: true, provider: "bulksmsbd", statusCode: exchange.status, data: exchange.data };
+    return {
+      success: true,
+      provider: "bulksmsbd",
+      statusCode: exchange.status,
+      data: exchange.data,
+      messageId: messageId(body?.message_id),
+    };
   },
 };

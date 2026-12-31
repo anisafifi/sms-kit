@@ -7,6 +7,8 @@ export type { LogEntry, LoggerOptions, LogLevel, LogMode } from "./core/logger";
 export type { SendSettings } from "./core/dispatch";
 export type { ProviderResponse, RequestFn } from "./core/transport";
 export type { EnvReader, EnvSource, SingleEnvSource } from "./core/env";
+export { createSms } from "./core/create-sms";
+export type { Sms, SmsOptions } from "./core/create-sms";
 export { sendSms } from "./core/send-sms";
 export { getProviderAdapter, providerIds } from "./providers/registry";
 

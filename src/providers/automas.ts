@@ -1,5 +1,6 @@
 import type { AutomasConfig, ProviderAdapter } from "../types";
 import { createEnvReader } from "../core/env";
+import { toBdFormat } from "../core/phone";
 import { asRecord, missingConfig, rejection, unreadable } from "../core/provider";
 
 export const automas: ProviderAdapter<AutomasConfig> = {
@@ -11,10 +12,14 @@ export const automas: ProviderAdapter<AutomasConfig> = {
 
     const params = new URLSearchParams({
       api_key: apiKey,
-      to: message.to.join(","),
+      to: message.to.map(toBdFormat).join(","),
       message: message.message,
     });
-    const senderId = message.senderId ?? config?.senderId ?? readEnv("AUTOMAS_SENDER_ID");
+    const senderId =
+      message.senderId ??
+      config?.senderId ??
+      readEnv("AUTOMAS_SENDER_ID") ??
+      readEnv("SMS_SENDER_ID");
     if (senderId) params.set("sender_id", senderId);
 
     const baseUrl =
