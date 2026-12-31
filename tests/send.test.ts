@@ -54,7 +54,8 @@ describe("sending", () => {
   it("resolves instead of throwing on network errors", async () => {
     fetchMock.mockRejectedValue(new Error("offline"));
     const result = await sendSms({ provider: "twilio", message, env });
-    expect(result).toMatchObject({ success: false, error: "offline" });
+    expect(result.errorDetail).toMatchObject({ code: "NETWORK_ERROR", retryable: false });
+    expect(result.error).toContain("offline");
   });
 
   it("rejects blank recipients without calling the provider", async () => {
@@ -68,7 +69,7 @@ describe("sending", () => {
     fetchMock.mockResolvedValue(new Response('{"error":5}'));
     const client = createSmsClient({ adapter: automas, config: { apiKey: "k" } });
     const result = await client.send(message);
-    expect(result).toMatchObject({ success: false, error: "Automas request failed." });
+    expect(result.errorDetail).toMatchObject({ code: "PROVIDER_REJECTED", providerCode: "5" });
   });
 
   it("keeps providerIds in sync with the registry", () => {

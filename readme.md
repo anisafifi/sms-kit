@@ -166,31 +166,63 @@ AUTOMAS_SENDER_ID=AUTOMAS
 AUTOMAS_API_BASE_URL=https://api.automas.sms.com
 ```
 
-## Error Handling
+## Results and Errors
 
-The `sendSms` function will return an object with the following structure:
+`send` and `sendSms` never reject. They always resolve to a result:
 
-```typescript
-{
-  success: boolean;
-  provider: "twilio" | "messagebird" | "smsto" | "textlocal" | "bulksms" | "mimsms" | "smsnetbd" | "bulksmsbd" | "automas" | "unknown";
-  data?: unknown;
-  error?: string;
-  statusCode?: number;
+```ts
+const result = await sms.send({ to: ["+8801712345678"], message: "Hello" });
+
+result.data;      // parsed provider body (success)
+result.responses; // exact responses: status, statusText, headers, raw body
+
+if (!result.success) {
+  result.error; // e.g. "BulkSMSBD rejected the request (HTTP 200, code 1007): Balance Insufficient"
+  result.errorDetail; // { code, message, retryable, statusCode, providerCode, providerMessage }
 }
 ```
 
-- `success`: `true` if the SMS was successfully sent, `false` otherwise.
-- `data`: The response data from the SMS provider if the request was successful.
-- `error`: A string describing the error message if the request failed.
+`responses` is meant for your server code. It can contain account details, so don't forward it to end users.
 
-### Example of error response:
-```typescript
-{
-  success: false,
-  error: "Failed to send SMS. Status: 500"
-}
+| `code` | Meaning |
+| --- | --- |
+| `INVALID_OPTIONS`, `INVALID_MESSAGE` | Bad input |
+| `MISSING_CONFIG` | A credential or setting is absent |
+| `UNSUPPORTED_PROVIDER`, `NOT_IMPLEMENTED` | Unknown id, or a scaffolded adapter |
+| `AUTH_FAILED` | Credentials or IP rejected |
+| `INSUFFICIENT_BALANCE` | Top up the provider account |
+| `RATE_LIMITED` | Slow down and retry |
+| `PROVIDER_UNAVAILABLE` | Provider returned 5xx |
+| `PROVIDER_REJECTED` | Provider refused the message |
+| `NETWORK_ERROR`, `TIMEOUT`, `INVALID_RESPONSE` | Outcome unclear: it may have been sent |
+| `PARTIAL_FAILURE` | Some Twilio recipients failed; see `data` |
+| `UNKNOWN` | Unexpected exception, with its message |
+
+`retryable` is `true` only for HTTP 429 and 503. Set `timeoutMs` to change the 30 second limit.
+
+## Logging
+
+Off by default.
+
+```ts
+createSmsClient({ adapter: twilio, logger: true });  // on
+createSmsClient({ adapter: twilio, logger: false }); // off, even if SMS_KIT_LOG=true
+
+createSmsClient({
+  adapter: twilio,
+  logger: { mode: "development", level: "debug", sink: (entry) => myLogger.write(entry) },
+});
 ```
+
+You can also set `SMS_KIT_LOG=true`. The mode comes from `logger.mode`, then `SMS_KIT_ENV`, then `NODE_ENV`, and defaults to production.
+
+| | Development | Production |
+| --- | --- | --- |
+| Default level | `debug` | `warn` |
+| Console format | readable | one JSON line |
+| Provider body and error text | included | left out |
+
+Recipient numbers are masked, and message text and request credentials are not logged. Response bodies logged in development can still contain personal data.
 
 ## Providers
 

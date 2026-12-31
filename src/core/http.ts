@@ -6,12 +6,18 @@ export function basicAuth(user: string, secret: string): string {
   return `Basic ${btoa(binary)}`;
 }
 
-/** Reads the body once, returning parsed JSON when possible, else the text. */
-export async function readBody(response: Response): Promise<unknown> {
-  const text = await response.text();
+export function parseBody(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
     return text;
   }
+}
+
+/** Removes credentials from text that will be logged or put in an error. */
+export function redact(text: string, secrets: string[]): string {
+  return secrets
+    .filter(Boolean)
+    .flatMap((secret) => [secret, encodeURIComponent(secret)])
+    .reduce((out, secret) => out.split(secret).join("[redacted]"), text);
 }

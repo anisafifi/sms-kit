@@ -1,11 +1,8 @@
-import type { EnvSource } from "./env";
 import type { ProviderAdapter, SmsMessage, SmsResponse } from "../types";
-import { dispatch } from "./dispatch";
+import { dispatch, type SendSettings } from "./dispatch";
 
-export type SmsClientOptions<TConfig> = {
+export type SmsClientOptions<TConfig> = SendSettings<TConfig> & {
   adapter: ProviderAdapter<TConfig>;
-  config?: TConfig;
-  env?: EnvSource;
 };
 
 export type SmsClient = {
@@ -16,6 +13,6 @@ export type SmsClient = {
 export function createSmsClient<TConfig>(
   options: SmsClientOptions<TConfig>
 ): SmsClient {
-  const { adapter, config, env } = options;
-  return { send: (message) => dispatch(adapter, message, config, env) };
+  const { adapter, ...settings } = options;
+  return { send: (message) => dispatch(adapter, message, settings) };
 }

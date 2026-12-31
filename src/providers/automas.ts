@@ -1,84 +1,37 @@
-import type {
-  ProviderAdapter,
-  ProviderSendOptions,
-  SmsResponse,
-  AutomasConfig,
-} from "../types";
-import { createEnvReader, type EnvSource } from "../core/env";
-import { readBody } from "../core/http";
-
-const DEFAULT_API_BASE_URL = "https://api.automas.sms.com";
-
-function resolveConfig(config?: AutomasConfig, env?: EnvSource): AutomasConfig {
-  const readEnv = createEnvReader(env);
-  return {
-    apiKey: config?.apiKey ?? readEnv("AUTOMAS_API_KEY"),
-    senderId: config?.senderId ?? readEnv("AUTOMAS_SENDER_ID"),
-    apiBaseUrl: config?.apiBaseUrl ?? readEnv("AUTOMAS_API_BASE_URL") ?? DEFAULT_API_BASE_URL,
-  };
-}
+import type { AutomasConfig, ProviderAdapter } from "../types";
+import { createEnvReader } from "../core/env";
+import { asRecord, missingConfig, rejection, unreadable } from "../core/provider";
 
 export const automas: ProviderAdapter<AutomasConfig> = {
   id: "automas",
-  async send(options: ProviderSendOptions<AutomasConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config, options.env);
-
-    if (!config.apiKey) {
-      return {
-        success: false,
-        provider: "automas",
-        error: "Automas apiKey is missing. Provide apiKey or set AUTOMAS_API_KEY.",
-      };
-    }
-
-    const recipients = options.message.to;
-    if (!recipients || recipients.length === 0) {
-      return {
-        success: false,
-        provider: "automas",
-        error: "At least one recipient is required.",
-      };
-    }
-
-    // Automas accepts multiple recipients as comma-separated
-    const toParam = recipients.join(",");
+  async send({ message, config, env, request }) {
+    const readEnv = createEnvReader(env);
+    const apiKey = config?.apiKey ?? readEnv("AUTOMAS_API_KEY");
+    if (!apiKey) throw missingConfig("Automas", "apiKey", "AUTOMAS_API_KEY");
 
     const params = new URLSearchParams({
-      api_key: config.apiKey,
-      to: toParam,
-      message: options.message.message,
-    } as Record<string, string>);
+      api_key: apiKey,
+      to: message.to.join(","),
+      message: message.message,
+    });
+    const senderId = message.senderId ?? config?.senderId ?? readEnv("AUTOMAS_SENDER_ID");
+    if (senderId) params.set("sender_id", senderId);
 
-    if (options.message.senderId || config.senderId) {
-      params.set("sender_id", options.message.senderId ?? config.senderId ?? "");
-    }
+    const baseUrl =
+      config?.apiBaseUrl ?? readEnv("AUTOMAS_API_BASE_URL") ?? "https://api.automas.sms.com";
 
-    const baseUrl = config.apiBaseUrl ?? DEFAULT_API_BASE_URL;
-    const url = `${baseUrl.replace(/\/$/, "")}/sms/send?${params.toString()}`;
+    const exchange = await request(
+      `${baseUrl.replace(/\/$/, "")}/sms/send?${params}`,
+      { method: "GET" },
+      [apiKey]
+    );
 
-    let res: Response;
-    try {
-      res = await fetch(url, { method: "GET" });
-    } catch (err) {
-      return {
-        success: false,
-        provider: "automas",
-        error: "Network error when contacting Automas.",
-        data: err instanceof Error ? err.message : String(err),
-      };
-    }
+    const body = asRecord(exchange.data);
+    const code = body?.error;
+    if (!exchange.ok) throw rejection("Automas", exchange, code, body?.msg);
+    if (code === undefined) throw unreadable("Automas", exchange);
+    if (code !== 0) throw rejection("Automas", exchange, code, body?.msg, "PROVIDER_REJECTED");
 
-    const data = await readBody(res);
-
-    // Automas example response contains `error: 0` when accepted
-    const accepted = typeof data === "object" && data !== null && (data as any).error === 0;
-
-    return {
-      success: !!accepted && res.ok,
-      provider: "automas",
-      statusCode: res.status,
-      data,
-      error: accepted && res.ok ? undefined : "Automas request failed.",
-    };
+    return { success: true, provider: "automas", statusCode: exchange.status, data: exchange.data };
   },
 };

@@ -1,39 +1,17 @@
-import type {
-  ProviderAdapter,
-  ProviderSendOptions,
-  SmsResponse,
-  TextlocalConfig,
-} from "../types";
-import { createEnvReader, type EnvSource } from "../core/env";
-
-function resolveConfig(config?: TextlocalConfig, env?: EnvSource): TextlocalConfig {
-  const readEnv = createEnvReader(env);
-  return {
-    apiKey: config?.apiKey ?? readEnv("TEXTLOCAL_API_KEY"),
-    sender: config?.sender ?? readEnv("TEXTLOCAL_SENDER"),
-    apiBaseUrl: config?.apiBaseUrl ?? readEnv("TEXTLOCAL_API_BASE_URL"),
-  };
-}
+import type { ProviderAdapter, TextlocalConfig } from "../types";
+import { createEnvReader } from "../core/env";
+import { SmsError } from "../core/errors";
+import { missingConfig } from "../core/provider";
 
 export const textlocal: ProviderAdapter<TextlocalConfig> = {
   id: "textlocal",
-  async send(options: ProviderSendOptions<TextlocalConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config, options.env);
+  async send({ config, env }) {
+    const readEnv = createEnvReader(env);
+    if (!(config?.apiKey ?? readEnv("TEXTLOCAL_API_KEY"))) throw missingConfig("Textlocal", "apiKey", "TEXTLOCAL_API_KEY");
 
-    if (!config.apiKey) {
-      return {
-        success: false,
-        provider: "textlocal",
-        error:
-          "Textlocal API key is missing. Provide apiKey or set TEXTLOCAL_API_KEY.",
-      };
-    }
-
-    return {
-      success: false,
-      provider: "textlocal",
-      error:
-        "Textlocal adapter is scaffolded. Add request details in src/providers/textlocal.ts.",
-    };
+    throw new SmsError(
+      "NOT_IMPLEMENTED",
+      "Textlocal adapter is scaffolded. Add request details in src/providers/textlocal.ts."
+    );
   },
 };

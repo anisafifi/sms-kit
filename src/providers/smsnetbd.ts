@@ -1,88 +1,49 @@
-import type {
-  ProviderAdapter,
-  ProviderSendOptions,
-  SmsNetBdConfig,
-  SmsResponse,
-} from "../types";
-import { createEnvReader, type EnvSource } from "../core/env";
-import { readBody } from "../core/http";
+import type { ProviderAdapter, SmsNetBdConfig } from "../types";
+import { createEnvReader } from "../core/env";
+import type { SmsErrorCode } from "../core/errors";
+import { asRecord, missingConfig, rejection, unreadable } from "../core/provider";
 
-const DEFAULT_API_BASE_URL = "https://api.sms.net.bd/sendsms";
-
-function resolveConfig(config?: SmsNetBdConfig, env?: EnvSource): SmsNetBdConfig {
-  const readEnv = createEnvReader(env);
-  return {
-    apiKey: config?.apiKey ?? readEnv("SMSNETBD_API_KEY"),
-    senderId: config?.senderId ?? readEnv("SMSNETBD_SENDER_ID"),
-    schedule: config?.schedule ?? readEnv("SMSNETBD_SCHEDULE"),
-    contentId: config?.contentId ?? readEnv("SMSNETBD_CONTENT_ID"),
-    apiBaseUrl:
-      config?.apiBaseUrl ??
-      readEnv("SMSNETBD_API_BASE_URL") ??
-      DEFAULT_API_BASE_URL,
-  };
-}
+const ERROR_CODES: Record<string, SmsErrorCode> = {
+  "403": "AUTH_FAILED",
+  "405": "AUTH_FAILED",
+  "417": "INSUFFICIENT_BALANCE",
+};
 
 export const smsnetbd: ProviderAdapter<SmsNetBdConfig> = {
   id: "smsnetbd",
-  async send(options: ProviderSendOptions<SmsNetBdConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config, options.env);
+  async send({ message, config, env, request }) {
+    const readEnv = createEnvReader(env);
+    const apiKey = config?.apiKey ?? readEnv("SMSNETBD_API_KEY");
+    if (!apiKey) throw missingConfig("sms.net.bd", "apiKey", "SMSNETBD_API_KEY");
 
-    if (!config.apiKey) {
-      return {
-        success: false,
-        provider: "smsnetbd",
-        error:
-          "sms.net.bd API key is missing. Provide apiKey or set SMSNETBD_API_KEY.",
-      };
-    }
-
-    const recipients = options.message.to.join(",");
-    const payload: Record<string, string> = {
-      api_key: config.apiKey,
-      msg: options.message.message,
-      to: recipients,
+    // JSON.stringify drops the undefined fields.
+    const payload = {
+      api_key: apiKey,
+      msg: message.message,
+      to: message.to.join(","),
+      sender_id: message.senderId ?? config?.senderId ?? readEnv("SMSNETBD_SENDER_ID"),
+      schedule: config?.schedule ?? readEnv("SMSNETBD_SCHEDULE"),
+      content_id: config?.contentId ?? readEnv("SMSNETBD_CONTENT_ID"),
     };
 
-    const senderId = options.message.senderId ?? config.senderId;
-    if (senderId) {
-      payload.sender_id = senderId;
-    }
-
-    if (config.schedule) {
-      payload.schedule = config.schedule;
-    }
-
-    if (config.contentId) {
-      payload.content_id = config.contentId;
-    }
-
-    const response = await fetch(config.apiBaseUrl ?? DEFAULT_API_BASE_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
+    const exchange = await request(
+      config?.apiBaseUrl ?? readEnv("SMSNETBD_API_BASE_URL") ?? "https://api.sms.net.bd/sendsms",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
       },
-      body: JSON.stringify(payload),
-    });
+      [apiKey]
+    );
 
-    const data = await readBody(response);
-
-    if (!response.ok) {
-      return {
-        success: false,
-        provider: "smsnetbd",
-        statusCode: response.status,
-        error: "sms.net.bd request failed.",
-        data,
-      };
+    const body = asRecord(exchange.data);
+    const code = body?.error;
+    if (!exchange.ok) throw rejection("sms.net.bd", exchange, code, body?.msg);
+    if (code === undefined) throw unreadable("sms.net.bd", exchange);
+    if (Number(code) !== 0) {
+      throw rejection("sms.net.bd", exchange, code, body?.msg, ERROR_CODES[String(code)] ?? "PROVIDER_REJECTED");
     }
 
-    return {
-      success: true,
-      provider: "smsnetbd",
-      statusCode: response.status,
-      data,
-    };
+    return { success: true, provider: "smsnetbd", statusCode: exchange.status, data: exchange.data };
   },
 };

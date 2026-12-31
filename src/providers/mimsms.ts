@@ -1,124 +1,72 @@
-import type {
-  MimSmsConfig,
-  ProviderAdapter,
-  ProviderSendOptions,
-  SmsResponse,
-} from "../types";
-import { createEnvReader, type EnvSource } from "../core/env";
-import { basicAuth, readBody } from "../core/http";
-
-const DEFAULT_API_BASE_URL = "https://api.mimsms.com";
-const DEFAULT_SINGLE_ENDPOINT = "/api/SmsSending/SMS";
-const DEFAULT_ONE_TO_MANY_ENDPOINT = "/api/SmsSending/OneToMany";
-
-function resolveConfig(config?: MimSmsConfig, env?: EnvSource): MimSmsConfig {
-  const readEnv = createEnvReader(env);
-  return {
-    username: config?.username ?? readEnv("MIMSMS_USERNAME"),
-    apiKey: config?.apiKey ?? readEnv("MIMSMS_API_KEY"),
-    senderName:
-      config?.senderName ??
-      config?.senderId ??
-      readEnv("MIMSMS_SENDER_NAME") ??
-      readEnv("MIMSMS_SENDER_ID"),
-    senderId: config?.senderId ?? readEnv("MIMSMS_SENDER_ID"),
-    transactionType:
-      config?.transactionType ??
-      (readEnv("MIMSMS_TRANSACTION_TYPE") as "T" | "P" | "D" | undefined),
-    campaignId:
-      config?.campaignId ??
-      (readEnv("MIMSMS_CAMPAIGN_ID") ?? null),
-    apiBaseUrl:
-      config?.apiBaseUrl ??
-      readEnv("MIMSMS_API_BASE_URL") ??
-      DEFAULT_API_BASE_URL,
-    singleEndpoint:
-      config?.singleEndpoint ??
-      readEnv("MIMSMS_SINGLE_ENDPOINT") ??
-      DEFAULT_SINGLE_ENDPOINT,
-    oneToManyEndpoint:
-      config?.oneToManyEndpoint ??
-      readEnv("MIMSMS_ONE_TO_MANY_ENDPOINT") ??
-      DEFAULT_ONE_TO_MANY_ENDPOINT,
-  };
-}
+import type { MimSmsConfig, ProviderAdapter } from "../types";
+import { createEnvReader } from "../core/env";
+import { basicAuth } from "../core/http";
+import { asRecord, missingConfig, rejection, unreadable } from "../core/provider";
 
 export const mimsms: ProviderAdapter<MimSmsConfig> = {
   id: "mimsms",
-  async send(options: ProviderSendOptions<MimSmsConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config, options.env);
-
-    if (!config.username) {
-      return {
-        success: false,
-        provider: "mimsms",
-        error:
-          "MiMSMS username is missing. Provide username or set MIMSMS_USERNAME.",
-      };
-    }
-
-    if (!config.apiKey) {
-      return {
-        success: false,
-        provider: "mimsms",
-        error: "MiMSMS API key is missing. Provide apiKey or set MIMSMS_API_KEY.",
-      };
-    }
-
+  async send({ message, config, env, request }) {
+    const readEnv = createEnvReader(env);
+    const username = config?.username ?? readEnv("MIMSMS_USERNAME");
+    const apiKey = config?.apiKey ?? readEnv("MIMSMS_API_KEY");
     const senderName =
-      options.message.senderId ?? config.senderName ?? config.senderId;
-    if (!senderName) {
-      return {
-        success: false,
-        provider: "mimsms",
-        error:
-          "MiMSMS sender name is missing. Provide senderName or set MIMSMS_SENDER_NAME.",
-      };
-    }
+      message.senderId ??
+      config?.senderName ??
+      config?.senderId ??
+      readEnv("MIMSMS_SENDER_NAME") ??
+      readEnv("MIMSMS_SENDER_ID");
 
-    const recipients = options.message.to.join(",");
-    const transactionType = config.transactionType ?? "T";
-    const endpointPath =
-      options.message.to.length > 1
-        ? config.oneToManyEndpoint ?? DEFAULT_ONE_TO_MANY_ENDPOINT
-        : config.singleEndpoint ?? DEFAULT_SINGLE_ENDPOINT;
-    const url = new URL(endpointPath, config.apiBaseUrl ?? DEFAULT_API_BASE_URL);
+    if (!username) throw missingConfig("MiMSMS", "username", "MIMSMS_USERNAME");
+    if (!apiKey) throw missingConfig("MiMSMS", "apiKey", "MIMSMS_API_KEY");
+    if (!senderName) throw missingConfig("MiMSMS", "senderName", "MIMSMS_SENDER_NAME");
 
-    const response = await fetch(url.toString(), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: basicAuth(config.username, config.apiKey),
+    const path =
+      message.to.length > 1
+        ? config?.oneToManyEndpoint ??
+          readEnv("MIMSMS_ONE_TO_MANY_ENDPOINT") ??
+          "/api/SmsSending/OneToMany"
+        : config?.singleEndpoint ?? readEnv("MIMSMS_SINGLE_ENDPOINT") ?? "/api/SmsSending/SMS";
+    const baseUrl =
+      config?.apiBaseUrl ?? readEnv("MIMSMS_API_BASE_URL") ?? "https://api.mimsms.com";
+    const authorization = basicAuth(username, apiKey);
+
+    const exchange = await request(
+      new URL(path, baseUrl).toString(),
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: authorization,
+        },
+        body: JSON.stringify({
+          UserName: username,
+          Apikey: apiKey,
+          MobileNumber: message.to.join(","),
+          CampaignId: config?.campaignId ?? readEnv("MIMSMS_CAMPAIGN_ID") ?? null,
+          SenderName: senderName,
+          TransactionType:
+            config?.transactionType ?? readEnv("MIMSMS_TRANSACTION_TYPE") ?? "T",
+          Message: message.message,
+        }),
       },
-      body: JSON.stringify({
-        UserName: config.username,
-        Apikey: config.apiKey,
-        MobileNumber: recipients,
-        CampaignId: config.campaignId ?? null,
-        SenderName: senderName,
-        TransactionType: transactionType,
-        Message: options.message.message,
-      }),
-    });
+      [apiKey, authorization]
+    );
 
-    const data = await readBody(response);
+    const body = asRecord(exchange.data);
+    const providerMessage = body?.responseResult ?? body?.message;
+    if (!exchange.ok) throw rejection("MiMSMS", exchange, body?.statusCode, providerMessage);
+    if (!body) throw unreadable("MiMSMS", exchange);
 
-    if (!response.ok) {
-      return {
-        success: false,
-        provider: "mimsms",
-        statusCode: response.status,
-        error: "MiMSMS request failed.",
-        data,
-      };
+    // Failures can arrive with HTTP 200.
+    const rejected =
+      body.statusCode !== undefined
+        ? String(body.statusCode) !== "200"
+        : typeof body.status === "string" && body.status.toLowerCase() !== "success";
+    if (rejected) {
+      throw rejection("MiMSMS", exchange, body.statusCode, providerMessage, "PROVIDER_REJECTED");
     }
 
-    return {
-      success: true,
-      provider: "mimsms",
-      statusCode: response.status,
-      data,
-    };
+    return { success: true, provider: "mimsms", statusCode: exchange.status, data: exchange.data };
   },
 };

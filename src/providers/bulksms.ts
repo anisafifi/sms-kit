@@ -1,39 +1,18 @@
-import type {
-  BulkSmsConfig,
-  ProviderAdapter,
-  ProviderSendOptions,
-  SmsResponse,
-} from "../types";
-import { createEnvReader, type EnvSource } from "../core/env";
-
-function resolveConfig(config?: BulkSmsConfig, env?: EnvSource): BulkSmsConfig {
-  const readEnv = createEnvReader(env);
-  return {
-    tokenId: config?.tokenId ?? readEnv("BULKSMS_TOKEN_ID"),
-    tokenSecret: config?.tokenSecret ?? readEnv("BULKSMS_TOKEN_SECRET"),
-    apiBaseUrl: config?.apiBaseUrl ?? readEnv("BULKSMS_API_BASE_URL"),
-  };
-}
+import type { ProviderAdapter, BulkSmsConfig } from "../types";
+import { createEnvReader } from "../core/env";
+import { SmsError } from "../core/errors";
+import { missingConfig } from "../core/provider";
 
 export const bulksms: ProviderAdapter<BulkSmsConfig> = {
   id: "bulksms",
-  async send(options: ProviderSendOptions<BulkSmsConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config, options.env);
+  async send({ config, env }) {
+    const readEnv = createEnvReader(env);
+    if (!(config?.tokenId ?? readEnv("BULKSMS_TOKEN_ID"))) throw missingConfig("BulkSMS", "tokenId", "BULKSMS_TOKEN_ID");
+    if (!(config?.tokenSecret ?? readEnv("BULKSMS_TOKEN_SECRET"))) throw missingConfig("BulkSMS", "tokenSecret", "BULKSMS_TOKEN_SECRET");
 
-    if (!config.tokenId || !config.tokenSecret) {
-      return {
-        success: false,
-        provider: "bulksms",
-        error:
-          "BulkSMS credentials are missing. Provide tokenId/tokenSecret or set BULKSMS_TOKEN_ID and BULKSMS_TOKEN_SECRET.",
-      };
-    }
-
-    return {
-      success: false,
-      provider: "bulksms",
-      error:
-        "BulkSMS adapter is scaffolded. Add request details in src/providers/bulksms.ts.",
-    };
+    throw new SmsError(
+      "NOT_IMPLEMENTED",
+      "BulkSMS adapter is scaffolded. Add request details in src/providers/bulksms.ts."
+    );
   },
 };

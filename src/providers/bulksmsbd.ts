@@ -1,84 +1,53 @@
-import type {
-  BulkSmsBdConfig,
-  ProviderAdapter,
-  ProviderSendOptions,
-  SmsResponse,
-} from "../types";
-import { createEnvReader, type EnvSource } from "../core/env";
-import { readBody } from "../core/http";
+import type { BulkSmsBdConfig, ProviderAdapter } from "../types";
+import { createEnvReader } from "../core/env";
+import type { SmsErrorCode } from "../core/errors";
+import { asRecord, missingConfig, rejection, unreadable } from "../core/provider";
 
-const DEFAULT_API_BASE_URL = "http://bulksmsbd.net/api/smsapi";
-
-function resolveConfig(config?: BulkSmsBdConfig, env?: EnvSource): BulkSmsBdConfig {
-  const readEnv = createEnvReader(env);
-  return {
-    apiKey: config?.apiKey ?? readEnv("BULKSMSBD_API_KEY"),
-    senderId: config?.senderId ?? readEnv("BULKSMSBD_SENDER_ID"),
-    apiBaseUrl:
-      config?.apiBaseUrl ??
-      readEnv("BULKSMSBD_API_BASE_URL") ??
-      DEFAULT_API_BASE_URL,
-  };
-}
+const ERROR_CODES: Record<string, SmsErrorCode> = {
+  "1007": "INSUFFICIENT_BALANCE",
+  "1011": "AUTH_FAILED", // user not found
+  "1032": "AUTH_FAILED", // IP not whitelisted
+};
 
 export const bulksmsbd: ProviderAdapter<BulkSmsBdConfig> = {
   id: "bulksmsbd",
-  async send(options: ProviderSendOptions<BulkSmsBdConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config, options.env);
+  async send({ message, config, env, request }) {
+    const readEnv = createEnvReader(env);
+    const apiKey = config?.apiKey ?? readEnv("BULKSMSBD_API_KEY");
+    const senderId = message.senderId ?? config?.senderId ?? readEnv("BULKSMSBD_SENDER_ID");
+    const url =
+      config?.apiBaseUrl ??
+      readEnv("BULKSMSBD_API_BASE_URL") ??
+      "http://bulksmsbd.net/api/smsapi";
 
-    if (!config.apiKey) {
-      return {
-        success: false,
-        provider: "bulksmsbd",
-        error:
-          "BulkSMSBD API key is missing. Provide apiKey or set BULKSMSBD_API_KEY.",
-      };
-    }
+    if (!apiKey) throw missingConfig("BulkSMSBD", "apiKey", "BULKSMSBD_API_KEY");
+    if (!senderId) throw missingConfig("BulkSMSBD", "senderId", "BULKSMSBD_SENDER_ID");
 
-    if (!config.senderId && !options.message.senderId) {
-      return {
-        success: false,
-        provider: "bulksmsbd",
-        error:
-          "BulkSMSBD sender ID is missing. Provide senderId or set BULKSMSBD_SENDER_ID.",
-      };
-    }
-
-    const recipients = options.message.to.join(",");
-    const senderId = options.message.senderId ?? config.senderId ?? "";
-    const params = new URLSearchParams({
-      api_key: config.apiKey,
-      type: "text",
-      number: recipients,
-      senderid: senderId,
-      message: options.message.message,
-    });
-
-    const response = await fetch(config.apiBaseUrl ?? DEFAULT_API_BASE_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
+    const exchange = await request(
+      url,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          api_key: apiKey,
+          type: "text",
+          number: message.to.join(","),
+          senderid: senderId,
+          message: message.message,
+        }).toString(),
       },
-      body: params.toString(),
-    });
+      [apiKey]
+    );
 
-    const data = await readBody(response);
-
-    if (!response.ok) {
-      return {
-        success: false,
-        provider: "bulksmsbd",
-        statusCode: response.status,
-        error: "BulkSMSBD request failed.",
-        data,
-      };
+    const body = asRecord(exchange.data);
+    const code = body?.response_code;
+    const text = body?.error_message || body?.success_message;
+    if (!exchange.ok) throw rejection("BulkSMSBD", exchange, code, text);
+    if (code === undefined) throw unreadable("BulkSMSBD", exchange);
+    if (Number(code) !== 202) {
+      throw rejection("BulkSMSBD", exchange, code, text, ERROR_CODES[String(code)] ?? "PROVIDER_REJECTED");
     }
 
-    return {
-      success: true,
-      provider: "bulksmsbd",
-      statusCode: response.status,
-      data,
-    };
+    return { success: true, provider: "bulksmsbd", statusCode: exchange.status, data: exchange.data };
   },
 };

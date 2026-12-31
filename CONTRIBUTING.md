@@ -27,6 +27,7 @@ Thanks for your interest in contributing to sms-kit!
 ## Adding a Provider
 
 1. Create `src/providers/<id>.ts` exporting an adapter named `<id>`.
+   Call the API with `request` (not `fetch`), pass credentials as its third argument so they are redacted, and throw `SmsError` on failures, including ones reported with HTTP 200.
 2. Add it to `src/types.ts`, `src/providers/registry.ts` and `src/index.ts`.
 3. Add its `exports` and `typesVersions` entries in `package.json`.
 

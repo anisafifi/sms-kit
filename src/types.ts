@@ -1,4 +1,7 @@
+import type { SendSettings } from "./core/dispatch";
 import type { EnvSource } from "./core/env";
+import type { SmsErrorDetail } from "./core/errors";
+import type { ProviderResponse, RequestFn } from "./core/transport";
 
 export type SmsProviderId =
   | "twilio"
@@ -94,26 +97,30 @@ export type ProviderConfigMap = {
   automas: AutomasConfig;
 };
 
-export type SendSmsOptions<TProvider extends SmsProviderId = SmsProviderId> = {
-  provider: TProvider;
-  message: SmsMessage;
-  config?: ProviderConfigMap[TProvider];
-  /** Edge/runtime env, e.g. the `env` argument of a Worker's fetch handler. */
-  env?: EnvSource;
-};
+export type SendSmsOptions<TProvider extends SmsProviderId = SmsProviderId> =
+  SendSettings<ProviderConfigMap[TProvider]> & {
+    provider: TProvider;
+    message: SmsMessage;
+  };
 
 export type SmsResponse = {
   success: boolean;
   provider: SmsResponseProvider;
   data?: unknown;
+  /** Human-readable reason, same as `errorDetail.message`. */
   error?: string;
+  errorDetail?: SmsErrorDetail;
   statusCode?: number;
+  /** Exact provider responses, one per HTTP request. */
+  responses?: ProviderResponse[];
 };
 
 export type ProviderSendOptions<TConfig> = {
   message: SmsMessage;
   config?: TConfig;
   env?: EnvSource;
+  /** Use instead of `fetch` for timeouts, logging and response capture. */
+  request: RequestFn;
 };
 
 export type ProviderAdapter<TConfig> = {

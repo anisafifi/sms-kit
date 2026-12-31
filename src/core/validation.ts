@@ -9,11 +9,15 @@ export function validateMessage(message: SmsMessage): string | null {
     return "Message payload is required.";
   }
 
-  if (!Array.isArray(message.to) || normalizeRecipients(message.to).length === 0) {
+  if (!Array.isArray(message.to) || !message.to.every((to) => typeof to === "string")) {
+    return "`to` must be an array of phone number strings.";
+  }
+
+  if (normalizeRecipients(message.to).length === 0) {
     return "At least one recipient is required.";
   }
 
-  if (!message.message || !message.message.trim()) {
+  if (typeof message.message !== "string" || !message.message.trim()) {
     return "Message body is required.";
   }
 

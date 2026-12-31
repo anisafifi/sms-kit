@@ -1,30 +1,104 @@
-import type { EnvSource } from "./env";
+import { createEnvReader, type EnvSource } from "./env";
+import { isSmsError, SmsError, type SmsErrorDetail } from "./errors";
+import { createLogger, maskRecipient, type LoggerOptions } from "./logger";
+import { parseBody } from "./http";
+import { createTransport } from "./transport";
 import type { ProviderAdapter, SmsMessage, SmsResponse } from "../types";
 import { normalizeRecipients, validateMessage } from "./validation";
+
+export type SendSettings<TConfig> = {
+  config?: TConfig;
+  env?: EnvSource;
+  /** `true`, `false` or options. Default: on only if SMS_KIT_LOG=true. */
+  logger?: boolean | LoggerOptions;
+  /** Per request. Default 30000. */
+  timeoutMs?: number;
+};
+
+export function failure(
+  provider: SmsResponse["provider"],
+  detail: SmsErrorDetail
+): SmsResponse {
+  return {
+    success: false,
+    provider,
+    error: detail.message,
+    errorDetail: detail,
+    statusCode: detail.statusCode,
+  };
+}
 
 /** Validates, normalizes and sends. Never rejects. */
 export async function dispatch<TConfig>(
   adapter: ProviderAdapter<TConfig>,
   message: SmsMessage,
-  config?: TConfig,
-  env?: EnvSource
+  settings: SendSettings<TConfig> = {}
 ): Promise<SmsResponse> {
-  const validationError = validateMessage(message);
-  if (validationError) {
-    return { success: false, provider: adapter.id, error: validationError };
-  }
+  const { config, env, timeoutMs = 30_000 } = settings;
+  let responses: SmsResponse["responses"];
 
   try {
-    return await adapter.send({
-      message: { ...message, to: normalizeRecipients(message.to) },
-      config,
-      env,
-    });
-  } catch (error) {
-    return {
-      success: false,
+    const logger = createLogger(settings.logger, createEnvReader(env));
+    const done = (result: SmsResponse): SmsResponse => {
+      logger.log(
+        result.success ? "info" : "error",
+        result.success ? "SMS accepted" : "SMS failed",
+        {
+          provider: adapter.id,
+          statusCode: result.statusCode,
+          code: result.errorDetail?.code,
+          // Provider text can echo numbers, so only development logs it.
+          ...(logger.mode === "development" && { error: result.error }),
+        }
+      );
+      return result;
+    };
+
+    const invalid = validateMessage(message);
+    if (invalid) {
+      return done(failure(adapter.id, new SmsError("INVALID_MESSAGE", invalid).detail));
+    }
+
+    const to = normalizeRecipients(message.to);
+    const transport = createTransport(logger, timeoutMs);
+    responses = transport.responses;
+    logger.log("info", "Sending SMS", {
       provider: adapter.id,
-      error: error instanceof Error ? error.message : "Unknown error.",
+      to: to.map(maskRecipient),
+      length: message.message.length,
+    });
+
+    try {
+      const result = await adapter.send({
+        message: { ...message, to },
+        config,
+        env,
+        request: transport.request,
+      });
+      return done({ ...result, responses });
+    } catch (error) {
+      const detail = isSmsError(error)
+        ? error.detail
+        : new SmsError(
+            "UNKNOWN",
+            error instanceof Error && error.message
+              ? error.message
+              : `${adapter.id} adapter threw: ${String(error)}`
+          ).detail;
+      // Failed results still expose the parsed body as `data`.
+      const last = transport.responses.at(-1);
+      return done({
+        ...failure(adapter.id, detail),
+        data: last && parseBody(last.body),
+        responses,
+      });
+    }
+  } catch (error) {
+    // e.g. a custom env function that throws.
+    const reason = error instanceof Error ? error.message : String(error);
+    return {
+      ...failure(adapter.id, new SmsError("UNKNOWN", `Could not prepare the message: ${reason}`).detail),
+      responses,
     };
   }
 }
