@@ -1,12 +1,13 @@
-import {
+import type {
   ProviderAdapter,
   ProviderSendOptions,
   SmsResponse,
   SmsToConfig,
-} from "../type";
-import { readEnv } from "../utils/env";
+} from "../types";
+import { createEnvReader, type EnvSource } from "../core/env";
 
-function resolveConfig(config?: SmsToConfig): SmsToConfig {
+function resolveConfig(config?: SmsToConfig, env?: EnvSource): SmsToConfig {
+  const readEnv = createEnvReader(env);
   return {
     apiKey: config?.apiKey ?? readEnv("SMSTO_API_KEY"),
     senderId: config?.senderId ?? readEnv("SMSTO_SENDER_ID"),
@@ -14,10 +15,10 @@ function resolveConfig(config?: SmsToConfig): SmsToConfig {
   };
 }
 
-export const smsToAdapter: ProviderAdapter<SmsToConfig> = {
+export const smsto: ProviderAdapter<SmsToConfig> = {
   id: "smsto",
   async send(options: ProviderSendOptions<SmsToConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config);
+    const config = resolveConfig(options.config, options.env);
 
     if (!config.apiKey) {
       return {

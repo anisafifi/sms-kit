@@ -1,12 +1,13 @@
-import {
+import type {
   MessageBirdConfig,
   ProviderAdapter,
   ProviderSendOptions,
   SmsResponse,
-} from "../type";
-import { readEnv } from "../utils/env";
+} from "../types";
+import { createEnvReader, type EnvSource } from "../core/env";
 
-function resolveConfig(config?: MessageBirdConfig): MessageBirdConfig {
+function resolveConfig(config?: MessageBirdConfig, env?: EnvSource): MessageBirdConfig {
+  const readEnv = createEnvReader(env);
   return {
     accessKey: config?.accessKey ?? readEnv("MESSAGEBIRD_API_KEY"),
     originator: config?.originator ?? readEnv("MESSAGEBIRD_ORIGINATOR"),
@@ -14,10 +15,10 @@ function resolveConfig(config?: MessageBirdConfig): MessageBirdConfig {
   };
 }
 
-export const messageBirdAdapter: ProviderAdapter<MessageBirdConfig> = {
+export const messagebird: ProviderAdapter<MessageBirdConfig> = {
   id: "messagebird",
   async send(options: ProviderSendOptions<MessageBirdConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config);
+    const config = resolveConfig(options.config, options.env);
 
     if (!config.accessKey) {
       return {

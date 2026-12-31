@@ -1,14 +1,16 @@
-import {
+import type {
   ProviderAdapter,
   ProviderSendOptions,
   SmsNetBdConfig,
   SmsResponse,
-} from "../type";
-import { readEnv } from "../utils/env";
+} from "../types";
+import { createEnvReader, type EnvSource } from "../core/env";
+import { readBody } from "../core/http";
 
 const DEFAULT_API_BASE_URL = "https://api.sms.net.bd/sendsms";
 
-function resolveConfig(config?: SmsNetBdConfig): SmsNetBdConfig {
+function resolveConfig(config?: SmsNetBdConfig, env?: EnvSource): SmsNetBdConfig {
+  const readEnv = createEnvReader(env);
   return {
     apiKey: config?.apiKey ?? readEnv("SMSNETBD_API_KEY"),
     senderId: config?.senderId ?? readEnv("SMSNETBD_SENDER_ID"),
@@ -21,10 +23,10 @@ function resolveConfig(config?: SmsNetBdConfig): SmsNetBdConfig {
   };
 }
 
-export const smsNetBdAdapter: ProviderAdapter<SmsNetBdConfig> = {
+export const smsnetbd: ProviderAdapter<SmsNetBdConfig> = {
   id: "smsnetbd",
   async send(options: ProviderSendOptions<SmsNetBdConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config);
+    const config = resolveConfig(options.config, options.env);
 
     if (!config.apiKey) {
       return {
@@ -64,12 +66,7 @@ export const smsNetBdAdapter: ProviderAdapter<SmsNetBdConfig> = {
       body: JSON.stringify(payload),
     });
 
-    let data: unknown;
-    try {
-      data = await response.json();
-    } catch {
-      data = await response.text();
-    }
+    const data = await readBody(response);
 
     if (!response.ok) {
       return {

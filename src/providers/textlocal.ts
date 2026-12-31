@@ -1,12 +1,13 @@
-import {
+import type {
   ProviderAdapter,
   ProviderSendOptions,
   SmsResponse,
   TextlocalConfig,
-} from "../type";
-import { readEnv } from "../utils/env";
+} from "../types";
+import { createEnvReader, type EnvSource } from "../core/env";
 
-function resolveConfig(config?: TextlocalConfig): TextlocalConfig {
+function resolveConfig(config?: TextlocalConfig, env?: EnvSource): TextlocalConfig {
+  const readEnv = createEnvReader(env);
   return {
     apiKey: config?.apiKey ?? readEnv("TEXTLOCAL_API_KEY"),
     sender: config?.sender ?? readEnv("TEXTLOCAL_SENDER"),
@@ -14,10 +15,10 @@ function resolveConfig(config?: TextlocalConfig): TextlocalConfig {
   };
 }
 
-export const textlocalAdapter: ProviderAdapter<TextlocalConfig> = {
+export const textlocal: ProviderAdapter<TextlocalConfig> = {
   id: "textlocal",
   async send(options: ProviderSendOptions<TextlocalConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config);
+    const config = resolveConfig(options.config, options.env);
 
     if (!config.apiKey) {
       return {

@@ -1,14 +1,16 @@
-import {
+import type {
   ProviderAdapter,
   ProviderSendOptions,
   SmsResponse,
   TwilioConfig,
-} from "../type";
-import { readEnv } from "../utils/env";
+} from "../types";
+import { createEnvReader, type EnvSource } from "../core/env";
+import { basicAuth, readBody } from "../core/http";
 
 const DEFAULT_API_BASE_URL = "https://api.twilio.com";
 
-function resolveConfig(config?: TwilioConfig): TwilioConfig {
+function resolveConfig(config?: TwilioConfig, env?: EnvSource): TwilioConfig {
+  const readEnv = createEnvReader(env);
   return {
     accountSid: config?.accountSid ?? readEnv("TWILIO_ACCOUNT_SID"),
     authToken: config?.authToken ?? readEnv("TWILIO_AUTH_TOKEN"),
@@ -16,10 +18,6 @@ function resolveConfig(config?: TwilioConfig): TwilioConfig {
     apiBaseUrl:
       config?.apiBaseUrl ?? readEnv("TWILIO_API_BASE_URL") ?? DEFAULT_API_BASE_URL,
   };
-}
-
-function buildAuthHeader(accountSid: string, authToken: string): string {
-  return `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`;
 }
 
 async function sendSingleMessage(
@@ -42,26 +40,21 @@ async function sendSingleMessage(
   const response = await fetch(url.toString(), {
     method: "POST",
     headers: {
-      Authorization: buildAuthHeader(config.accountSid, config.authToken),
+      Authorization: basicAuth(config.accountSid, config.authToken),
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: form.toString(),
   });
 
-  let data: unknown;
-  try {
-    data = await response.json();
-  } catch {
-    data = await response.text();
-  }
+  const data = await readBody(response);
 
   return { ok: response.ok, status: response.status, data };
 }
 
-export const twilioAdapter: ProviderAdapter<TwilioConfig> = {
+export const twilio: ProviderAdapter<TwilioConfig> = {
   id: "twilio",
   async send(options: ProviderSendOptions<TwilioConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config);
+    const config = resolveConfig(options.config, options.env);
 
     if (!config.accountSid || !config.authToken) {
       return {

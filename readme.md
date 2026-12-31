@@ -6,6 +6,8 @@ An easy-to-use SMS sender with a unified API for multiple providers. This kit fo
 
 ```sh
 npm install sms-kit
+# or
+bun add sms-kit
 ```
 
 ## Importing the Module
@@ -56,6 +58,73 @@ sendSms({
   console.log("SMS Response:", response);
 });
 ```
+
+## Tree Shaking
+
+`sendSms` picks a provider by id, so it bundles all of them. To bundle only the one you use:
+
+```ts
+import { createSmsClient } from "sms-kit";
+import { twilio } from "sms-kit/twilio";
+
+const sms = createSmsClient({ adapter: twilio });
+await sms.send({ to: ["+8801712345678"], message: "Hello" });
+```
+
+## Edge Runtimes
+
+The package uses only web-standard APIs. Pass your runtime's env as `env`:
+
+```ts
+import { createSmsClient } from "sms-kit";
+import { twilio } from "sms-kit/twilio";
+
+// Cloudflare Workers
+export default {
+  async fetch(request: Request, env: Record<string, unknown>) {
+    const sms = createSmsClient({ adapter: twilio, env });
+    return Response.json(await sms.send({ to: ["+8801712345678"], message: "Hello" }));
+  },
+};
+```
+
+### Where values come from
+
+Each value is taken from the first place that has it:
+
+1. `config`
+2. `env` (if you pass an array, in array order)
+3. The runtime: `process.env`, `Bun.env`, `Netlify.env`, then `Deno.env`
+
+Empty strings count as unset. `env` works with both `createSmsClient` and `sendSms`.
+
+| Runtime | What to pass |
+| --- | --- |
+| Node, Bun, Deno, Netlify, AWS Lambda | nothing |
+| Cloudflare Workers | the handler's `env` |
+| Hono | `c.env` |
+| Vite, Astro | `import.meta.env` |
+| SvelteKit | `env` from `$env/dynamic/private` |
+| Fastly Compute | `env` from `fastly:env` |
+| Anything else | an object, a `(key) => value` function, or anything with `get(key)` |
+
+```ts
+// Layer several sources; the first match wins.
+createSmsClient({ adapter: twilio, env: [tenantSettings, env] });
+```
+
+Values that the tenant source lacks are still taken from later sources and the runtime.
+
+Secret stores with async reads are not read automatically. Await them and pass the result:
+
+```ts
+createSmsClient({
+  adapter: twilio,
+  env: [{ TWILIO_AUTH_TOKEN: await env.TWILIO_TOKEN.get() }, env],
+});
+```
+
+> `messagebird`, `smsto`, `textlocal` and `bulksms` are scaffolds: they check credentials but do not send yet.
 
 ## Environment Variables
 

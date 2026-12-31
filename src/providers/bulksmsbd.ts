@@ -1,14 +1,16 @@
-import {
+import type {
   BulkSmsBdConfig,
   ProviderAdapter,
   ProviderSendOptions,
   SmsResponse,
-} from "../type";
-import { readEnv } from "../utils/env";
+} from "../types";
+import { createEnvReader, type EnvSource } from "../core/env";
+import { readBody } from "../core/http";
 
 const DEFAULT_API_BASE_URL = "http://bulksmsbd.net/api/smsapi";
 
-function resolveConfig(config?: BulkSmsBdConfig): BulkSmsBdConfig {
+function resolveConfig(config?: BulkSmsBdConfig, env?: EnvSource): BulkSmsBdConfig {
+  const readEnv = createEnvReader(env);
   return {
     apiKey: config?.apiKey ?? readEnv("BULKSMSBD_API_KEY"),
     senderId: config?.senderId ?? readEnv("BULKSMSBD_SENDER_ID"),
@@ -19,10 +21,10 @@ function resolveConfig(config?: BulkSmsBdConfig): BulkSmsBdConfig {
   };
 }
 
-export const bulksmsbdAdapter: ProviderAdapter<BulkSmsBdConfig> = {
+export const bulksmsbd: ProviderAdapter<BulkSmsBdConfig> = {
   id: "bulksmsbd",
   async send(options: ProviderSendOptions<BulkSmsBdConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config);
+    const config = resolveConfig(options.config, options.env);
 
     if (!config.apiKey) {
       return {
@@ -60,12 +62,7 @@ export const bulksmsbdAdapter: ProviderAdapter<BulkSmsBdConfig> = {
       body: params.toString(),
     });
 
-    let data: unknown;
-    try {
-      data = await response.json();
-    } catch {
-      data = await response.text();
-    }
+    const data = await readBody(response);
 
     if (!response.ok) {
       return {

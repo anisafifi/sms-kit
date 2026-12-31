@@ -1,16 +1,18 @@
-import {
+import type {
   MimSmsConfig,
   ProviderAdapter,
   ProviderSendOptions,
   SmsResponse,
-} from "../type";
-import { readEnv } from "../utils/env";
+} from "../types";
+import { createEnvReader, type EnvSource } from "../core/env";
+import { basicAuth, readBody } from "../core/http";
 
 const DEFAULT_API_BASE_URL = "https://api.mimsms.com";
 const DEFAULT_SINGLE_ENDPOINT = "/api/SmsSending/SMS";
 const DEFAULT_ONE_TO_MANY_ENDPOINT = "/api/SmsSending/OneToMany";
 
-function resolveConfig(config?: MimSmsConfig): MimSmsConfig {
+function resolveConfig(config?: MimSmsConfig, env?: EnvSource): MimSmsConfig {
+  const readEnv = createEnvReader(env);
   return {
     username: config?.username ?? readEnv("MIMSMS_USERNAME"),
     apiKey: config?.apiKey ?? readEnv("MIMSMS_API_KEY"),
@@ -41,10 +43,10 @@ function resolveConfig(config?: MimSmsConfig): MimSmsConfig {
   };
 }
 
-export const mimSmsAdapter: ProviderAdapter<MimSmsConfig> = {
+export const mimsms: ProviderAdapter<MimSmsConfig> = {
   id: "mimsms",
   async send(options: ProviderSendOptions<MimSmsConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config);
+    const config = resolveConfig(options.config, options.env);
 
     if (!config.username) {
       return {
@@ -87,9 +89,7 @@ export const mimSmsAdapter: ProviderAdapter<MimSmsConfig> = {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
-        Authorization: `Basic ${Buffer.from(
-          `${config.username}:${config.apiKey}`
-        ).toString("base64")}`,
+        Authorization: basicAuth(config.username, config.apiKey),
       },
       body: JSON.stringify({
         UserName: config.username,
@@ -102,12 +102,7 @@ export const mimSmsAdapter: ProviderAdapter<MimSmsConfig> = {
       }),
     });
 
-    let data: unknown;
-    try {
-      data = await response.json();
-    } catch {
-      data = await response.text();
-    }
+    const data = await readBody(response);
 
     if (!response.ok) {
       return {

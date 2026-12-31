@@ -1,3 +1,5 @@
+import type { EnvSource } from "./core/env";
+
 export type SmsProviderId =
   | "twilio"
   | "messagebird"
@@ -96,6 +98,8 @@ export type SendSmsOptions<TProvider extends SmsProviderId = SmsProviderId> = {
   provider: TProvider;
   message: SmsMessage;
   config?: ProviderConfigMap[TProvider];
+  /** Edge/runtime env, e.g. the `env` argument of a Worker's fetch handler. */
+  env?: EnvSource;
 };
 
 export type SmsResponse = {
@@ -109,6 +113,7 @@ export type SmsResponse = {
 export type ProviderSendOptions<TConfig> = {
   message: SmsMessage;
   config?: TConfig;
+  env?: EnvSource;
 };
 
 export type ProviderAdapter<TConfig> = {

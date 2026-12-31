@@ -1,4 +1,4 @@
-import { SmsMessage } from "../type";
+import type { SmsMessage } from "../types";
 
 export function normalizeRecipients(recipients: string[]): string[] {
   return recipients.map((recipient) => recipient.trim()).filter(Boolean);
@@ -9,7 +9,7 @@ export function validateMessage(message: SmsMessage): string | null {
     return "Message payload is required.";
   }
 
-  if (!Array.isArray(message.to) || message.to.length === 0) {
+  if (!Array.isArray(message.to) || normalizeRecipients(message.to).length === 0) {
     return "At least one recipient is required.";
   }
 

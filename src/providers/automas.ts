@@ -1,14 +1,16 @@
-import {
+import type {
   ProviderAdapter,
   ProviderSendOptions,
   SmsResponse,
   AutomasConfig,
-} from "../type";
-import { readEnv } from "../utils/env";
+} from "../types";
+import { createEnvReader, type EnvSource } from "../core/env";
+import { readBody } from "../core/http";
 
 const DEFAULT_API_BASE_URL = "https://api.automas.sms.com";
 
-function resolveConfig(config?: AutomasConfig): AutomasConfig {
+function resolveConfig(config?: AutomasConfig, env?: EnvSource): AutomasConfig {
+  const readEnv = createEnvReader(env);
   return {
     apiKey: config?.apiKey ?? readEnv("AUTOMAS_API_KEY"),
     senderId: config?.senderId ?? readEnv("AUTOMAS_SENDER_ID"),
@@ -16,10 +18,10 @@ function resolveConfig(config?: AutomasConfig): AutomasConfig {
   };
 }
 
-export const automasAdapter: ProviderAdapter<AutomasConfig> = {
+export const automas: ProviderAdapter<AutomasConfig> = {
   id: "automas",
   async send(options: ProviderSendOptions<AutomasConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config);
+    const config = resolveConfig(options.config, options.env);
 
     if (!config.apiKey) {
       return {
@@ -51,9 +53,6 @@ export const automasAdapter: ProviderAdapter<AutomasConfig> = {
       params.set("sender_id", options.message.senderId ?? config.senderId ?? "");
     }
 
-    // If message may include scheduling or campaign tracking, allow passing via message object extras
-    // The library doesn't define extras on SmsMessage; users can pass schedule via message.senderId pattern or config.
-
     const baseUrl = config.apiBaseUrl ?? DEFAULT_API_BASE_URL;
     const url = `${baseUrl.replace(/\/$/, "")}/sms/send?${params.toString()}`;
 
@@ -69,12 +68,7 @@ export const automasAdapter: ProviderAdapter<AutomasConfig> = {
       };
     }
 
-    let data: unknown;
-    try {
-      data = await res.json();
-    } catch {
-      data = await res.text();
-    }
+    const data = await readBody(res);
 
     // Automas example response contains `error: 0` when accepted
     const accepted = typeof data === "object" && data !== null && (data as any).error === 0;
@@ -84,7 +78,7 @@ export const automasAdapter: ProviderAdapter<AutomasConfig> = {
       provider: "automas",
       statusCode: res.status,
       data,
-      error: accepted || res.ok ? undefined : "Automas request failed.",
+      error: accepted && res.ok ? undefined : "Automas request failed.",
     };
   },
 };

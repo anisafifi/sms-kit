@@ -1,12 +1,13 @@
-import {
+import type {
   BulkSmsConfig,
   ProviderAdapter,
   ProviderSendOptions,
   SmsResponse,
-} from "../type";
-import { readEnv } from "../utils/env";
+} from "../types";
+import { createEnvReader, type EnvSource } from "../core/env";
 
-function resolveConfig(config?: BulkSmsConfig): BulkSmsConfig {
+function resolveConfig(config?: BulkSmsConfig, env?: EnvSource): BulkSmsConfig {
+  const readEnv = createEnvReader(env);
   return {
     tokenId: config?.tokenId ?? readEnv("BULKSMS_TOKEN_ID"),
     tokenSecret: config?.tokenSecret ?? readEnv("BULKSMS_TOKEN_SECRET"),
@@ -14,10 +15,10 @@ function resolveConfig(config?: BulkSmsConfig): BulkSmsConfig {
   };
 }
 
-export const bulksmsAdapter: ProviderAdapter<BulkSmsConfig> = {
+export const bulksms: ProviderAdapter<BulkSmsConfig> = {
   id: "bulksms",
   async send(options: ProviderSendOptions<BulkSmsConfig>): Promise<SmsResponse> {
-    const config = resolveConfig(options.config);
+    const config = resolveConfig(options.config, options.env);
 
     if (!config.tokenId || !config.tokenSecret) {
       return {

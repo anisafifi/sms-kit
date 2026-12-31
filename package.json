@@ -1,7 +1,7 @@
 {
   "name": "sms-kit",
   "description": "Multi-provider SMS sender with a unified API",
-  "version": "0.0.4",
+  "version": "0.1.0",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -10,7 +10,53 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
-    }
+    },
+    "./automas": {
+      "types": "./dist/providers/automas.d.ts",
+      "import": "./dist/providers/automas.mjs",
+      "require": "./dist/providers/automas.js"
+    },
+    "./bulksms": {
+      "types": "./dist/providers/bulksms.d.ts",
+      "import": "./dist/providers/bulksms.mjs",
+      "require": "./dist/providers/bulksms.js"
+    },
+    "./bulksmsbd": {
+      "types": "./dist/providers/bulksmsbd.d.ts",
+      "import": "./dist/providers/bulksmsbd.mjs",
+      "require": "./dist/providers/bulksmsbd.js"
+    },
+    "./messagebird": {
+      "types": "./dist/providers/messagebird.d.ts",
+      "import": "./dist/providers/messagebird.mjs",
+      "require": "./dist/providers/messagebird.js"
+    },
+    "./mimsms": {
+      "types": "./dist/providers/mimsms.d.ts",
+      "import": "./dist/providers/mimsms.mjs",
+      "require": "./dist/providers/mimsms.js"
+    },
+    "./smsnetbd": {
+      "types": "./dist/providers/smsnetbd.d.ts",
+      "import": "./dist/providers/smsnetbd.mjs",
+      "require": "./dist/providers/smsnetbd.js"
+    },
+    "./smsto": {
+      "types": "./dist/providers/smsto.d.ts",
+      "import": "./dist/providers/smsto.mjs",
+      "require": "./dist/providers/smsto.js"
+    },
+    "./textlocal": {
+      "types": "./dist/providers/textlocal.d.ts",
+      "import": "./dist/providers/textlocal.mjs",
+      "require": "./dist/providers/textlocal.js"
+    },
+    "./twilio": {
+      "types": "./dist/providers/twilio.d.ts",
+      "import": "./dist/providers/twilio.mjs",
+      "require": "./dist/providers/twilio.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
@@ -39,8 +85,12 @@
   "author": "Anis Afifi",
   "license": "MIT",
   "scripts": {
-    "build": "tsup",
-    "prepublishOnly": "npm run build"
+    "build": "bun scripts/build.ts",
+    "typecheck": "tsc && tsc -p tsconfig.scripts.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:treeshake": "bun scripts/check-treeshake.ts",
+    "prepublishOnly": "bun run typecheck && bun run test && bun run build && bun run check:treeshake"
   },
   "engines": {
     "node": ">=18"
@@ -48,9 +98,42 @@
   "publishConfig": {
     "access": "public"
   },
+  "typesVersions": {
+    "*": {
+      "automas": [
+        "./dist/providers/automas.d.ts"
+      ],
+      "bulksms": [
+        "./dist/providers/bulksms.d.ts"
+      ],
+      "bulksmsbd": [
+        "./dist/providers/bulksmsbd.d.ts"
+      ],
+      "messagebird": [
+        "./dist/providers/messagebird.d.ts"
+      ],
+      "mimsms": [
+        "./dist/providers/mimsms.d.ts"
+      ],
+      "smsnetbd": [
+        "./dist/providers/smsnetbd.d.ts"
+      ],
+      "smsto": [
+        "./dist/providers/smsto.d.ts"
+      ],
+      "textlocal": [
+        "./dist/providers/textlocal.d.ts"
+      ],
+      "twilio": [
+        "./dist/providers/twilio.d.ts"
+      ]
+    }
+  },
+  "packageManager": "bun@1.5.0",
   "devDependencies": {
-    "@types/node": "^22.12.0",
-    "tsup": "^8.3.6",
-    "typescript": "^5.7.3"
+    "@edge-runtime/vm": "^5.0.0",
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }

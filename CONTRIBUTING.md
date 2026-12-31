@@ -14,12 +14,21 @@ Thanks for your interest in contributing to sms-kit!
 1. Fork the repository and create a feature branch.
 2. Install dependencies:
    ```sh
-   npm install
+   bun install
    ```
-3. Build the project:
+3. Check, test and build (needs Bun, and Node 22.12+ for tests):
    ```sh
-   npm run build
+   bun run typecheck
+   bun run test
+   bun run build
+   bun run check:treeshake
    ```
+
+## Adding a Provider
+
+1. Create `src/providers/<id>.ts` exporting an adapter named `<id>`.
+2. Add it to `src/types.ts`, `src/providers/registry.ts` and `src/index.ts`.
+3. Add its `exports` and `typesVersions` entries in `package.json`.
 
 ## Coding Guidelines
 
@@ -32,7 +41,7 @@ Thanks for your interest in contributing to sms-kit!
 
 - Describe the changes and the motivation.
 - Link related issues when possible.
-- Ensure the build passes before submitting.
+- Ensure typecheck, tests and build pass before submitting.
 
 ## Security
 
