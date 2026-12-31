@@ -1,6 +1,6 @@
 import type { ProviderAdapter, TwilioConfig } from "../types";
 import { createEnvReader } from "../core/env";
-import { toE164 } from "../core/phone";
+import { clean } from "../core/phone";
 import { isSmsError, SmsError, type SmsErrorDetail } from "../core/errors";
 import { basicAuth } from "../core/http";
 import { asRecord, missingConfig, rejection, messageId } from "../core/provider";
@@ -49,7 +49,7 @@ export const twilio: ProviderAdapter<TwilioConfig> = {
             Authorization: authorization,
             "Content-Type": "application/x-www-form-urlencoded",
           },
-          body: new URLSearchParams({ To: toE164(to), From: from, Body: message.message }).toString(),
+          body: new URLSearchParams({ To: clean(to), From: from, Body: message.message }).toString(),
         },
         [authToken, authorization]
       );

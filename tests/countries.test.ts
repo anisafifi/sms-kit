@@ -24,28 +24,26 @@ describe("getRecipientCountry", () => {
   it.each([
     ["+880 1712-345678", "BD"],
     ["008801712345678", "BD"],
-    ["8801712345678", "BD"],
-    ["01712345678", "BD"],
     ["+12015550123", "US"],
     ["+14165550123", "CA"],
     ["+18765551234", "JM"],
     ["+447400123456", "GB"],
+    ["+919876543210", "IN"],
   ])("reads %s as %s", (number, country) => {
     expect(getRecipientCountry(number)).toBe(country);
   });
 
   it.each([
     "4155550123",
+    "8801712345678",
+    "01712345678",
+    "07400123456",
     "+999123456789",
     "+8801712345678,+447400123456",
     "+8801712345678 ext 5",
     "whatsapp:+8801712345678",
   ])("rejects %s", (number) => {
     expect(getRecipientCountry(number)).toBeUndefined();
-  });
-
-  it("does not assume Bangladesh for local numbers on Twilio", () => {
-    expect(getRecipientCountry("01712345678", "twilio")).toBeUndefined();
   });
 });
 

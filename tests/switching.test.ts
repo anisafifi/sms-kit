@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSms } from "../src";
-import { toBdFormat, toE164 } from "../src/core/phone";
+import { toBdFormat } from "../src/core/phone";
 
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => vi.stubGlobal("fetch", fetchMock));
@@ -60,8 +60,8 @@ describe("switching providers", () => {
     expect(result.errorDetail?.code).toBe(code);
   });
 
-  it("formats numbers without guessing foreign country codes", () => {
+  it("converts local numbers only for Bangladeshi gateways", () => {
     expect(toBdFormat("00880 1712-345678")).toBe("8801712345678");
-    expect(toE164("4155551234")).toBe("4155551234");
+    expect(toBdFormat("+447400123456")).toBe("447400123456");
   });
 });

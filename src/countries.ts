@@ -4,8 +4,8 @@ import {
   parsePhoneNumberFromString,
   type CountryCode,
 } from "libphonenumber-js/max";
-import { clean, toBdFormat } from "./core/phone";
-import type { RecipientGuard, SmsProviderId } from "./types";
+import { clean } from "./core/phone";
+import type { RecipientGuard } from "./types";
 
 export type { CountryCode } from "libphonenumber-js/max";
 
@@ -13,35 +13,24 @@ export type { CountryCode } from "libphonenumber-js/max";
  * Returns the ISO 3166-1 alpha-2 country of a number, or `undefined` when it
  * cannot be determined reliably.
  *
- * Numbers need `+` or `00` and a country code. The exception is a Bangladeshi
- * number (`8801XXXXXXXXX`, or `01XXXXXXXXX` except with Twilio).
+ * The same rule applies to every country: the number needs `+` (or `00`) and a
+ * country code. National formats are ambiguous, so they are never guessed.
  *
  * @param number - Phone number; spaces, dashes, dots and brackets are ignored.
- * @param provider - Pass `"twilio"` to stop `01…` being read as Bangladeshi.
  *
  * @example
  * ```ts
  * import { getRecipientCountry } from "sms-kit/countries";
  *
  * getRecipientCountry("+14165550123"); // "CA"
- * getRecipientCountry("01712345678"); // "BD"
- * getRecipientCountry("4155550123"); // undefined: no country code
+ * getRecipientCountry("00447400123456"); // "GB"
+ * getRecipientCountry("4165550123"); // undefined: no country code
  * ```
  */
-export function getRecipientCountry(
-  number: string,
-  provider?: SmsProviderId
-): CountryCode | undefined {
-  let value = clean(number);
-  // Digits only: otherwise "+880…,+44…" would pass as its first number.
-  if (!/^\+?\d{7,15}$/.test(value)) return undefined;
-
-  if (!value.startsWith("+")) {
-    // Match what the Bangladeshi gateways actually send.
-    const full = provider === "twilio" ? value : toBdFormat(value);
-    if (!/^8801\d{9}$/.test(full)) return undefined;
-    value = `+${full}`;
-  }
+export function getRecipientCountry(number: string): CountryCode | undefined {
+  const value = clean(number);
+  // Digits only: otherwise "+44…,+1…" would pass as its first number.
+  if (!/^\+\d{7,15}$/.test(value)) return undefined;
 
   const parsed = parsePhoneNumberFromString(value);
   return parsed?.isValid() ? parsed.country : undefined;
@@ -108,13 +97,13 @@ export function allowCountries(
   const names = list.slice(0, 5).map(countryName).join(", ");
   const summary = list.length > 5 ? `${names} and ${list.length - 5} more` : names;
 
-  return (number, provider) => {
-    const country = getRecipientCountry(number, provider);
+  return (number) => {
+    const country = getRecipientCountry(number);
     if (!country) {
       return {
         code: "COUNTRY_UNKNOWN",
         reason:
-          "cannot tell which country this number is in. Write it with + and the country code, e.g. +8801712345678.",
+          "cannot tell which country this number is in. Write it with + and the country code, e.g. +14155552671.",
       };
     }
     if (allowed.has(country)) return undefined;

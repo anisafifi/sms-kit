@@ -88,7 +88,7 @@ What stays the same across providers:
 - The call, the result shape, error codes and logging.
 - `messageId`, where the provider returns one (not Automas).
 - Sender: `message.senderId`, then provider config, then the provider's env name, then `SMS_SENDER_ID`.
-- Bangladeshi numbers: `01XXXXXXXXX`, `8801XXXXXXXXX` and `+8801XXXXXXXXX` work with the four Bangladeshi gateways. Twilio accepts the last two. Use `+` and the country code for other countries.
+- Phone numbers: use `+` and the country code (E.164). It works with every provider. The Bangladeshi gateways also accept their local `01XXXXXXXXX` form.
 
 What can still differ: approved sender IDs, message length and Unicode pricing, coverage, and scheduling options. `messagebird`, `smsto`, `textlocal` and `bulksms` cannot send yet.
 
@@ -114,7 +114,7 @@ const sms = createSms({ env, recipientGuard: allowCountries(["BD"]) });
 - If any recipient is blocked, nothing is sent. `error` explains why, for example:
   `Message not sent. ****3456: United Kingdom (GB) is not an allowed country. Allowed: Bangladesh (BD).`
 - `errorDetail.code` is `COUNTRY_NOT_ALLOWED` or `COUNTRY_UNKNOWN`, and `errorDetail.blockedRecipients` lists each number with its reason. Those numbers are not masked.
-- Numbers without a country code are blocked. Bangladeshi `8801…` is accepted, and `01…` too except with Twilio.
+- Numbers need `+` (or `00`) and a country code, for every country. Others are blocked.
 - An empty or unknown country list throws when the guard is created.
 - Without `recipientGuard`, every country is allowed.
 
@@ -397,7 +397,7 @@ import { sendSms } from "sms-kit";
 await sendSms({
   provider: "mimsms",
   message: {
-    to: ["88018XXXXXXXX"],
+    to: ["+88018XXXXXXXX"],
     message: "MiMSMS test message",
     senderId: "MiM SMS",
   },
@@ -417,7 +417,7 @@ import { sendSms } from "sms-kit";
 await sendSms({
   provider: "smsnetbd",
   message: {
-    to: ["8801800000000", "8801700000000"],
+    to: ["+8801800000000", "+8801700000000"],
     message: "sms.net.bd test message",
     senderId: "MyBrand",
   },
@@ -435,7 +435,7 @@ import { sendSms } from "sms-kit";
 await sendSms({
   provider: "bulksmsbd",
   message: {
-    to: ["88017XXXXXXXX"],
+    to: ["+88017XXXXXXXX"],
     message: "BulkSMSBD test message",
     senderId: "8809617626719",
   },
@@ -452,7 +452,7 @@ import { sendSms } from "sms-kit";
 await sendSms({
   provider: "automas",
   message: {
-    to: ["8801700000000", "8801800000000"],
+    to: ["+8801700000000", "+8801800000000"],
     message: "Hello from Automas",
     senderId: "AUTOMAS",
   },

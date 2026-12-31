@@ -9,7 +9,7 @@ import {
 } from "../src";
 
 const fetchMock = vi.fn<typeof fetch>();
-const message = { to: [" 8801700000000 "], message: "hi" };
+const message = { to: [" +880 1700-000000 "], message: "hi" };
 const env = {
   TWILIO_ACCOUNT_SID: "AC1",
   TWILIO_AUTH_TOKEN: "tök",
