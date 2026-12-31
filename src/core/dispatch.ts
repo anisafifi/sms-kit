@@ -1,9 +1,19 @@
 import { createEnvReader, type EnvSource } from "./env";
-import { isSmsError, SmsError, type SmsErrorDetail } from "./errors";
+import {
+  isSmsError,
+  SmsError,
+  type BlockedRecipient,
+  type SmsErrorDetail,
+} from "./errors";
 import { createLogger, maskRecipient, type LoggerOptions } from "./logger";
 import { parseBody } from "./http";
 import { createTransport } from "./transport";
-import type { ProviderAdapter, SmsMessage, SmsResponse } from "../types";
+import type {
+  ProviderAdapter,
+  RecipientGuard,
+  SmsMessage,
+  SmsResponse,
+} from "../types";
 import { normalizeRecipients, validateMessage } from "./validation";
 
 /** Settings shared by every way of sending. */
@@ -14,6 +24,11 @@ export type SendSettings<TConfig> = {
   env?: EnvSource;
   /** `true`, `false` or {@link LoggerOptions}. Default: on only if `SMS_KIT_LOG=true`. */
   logger?: boolean | LoggerOptions;
+  /**
+   * Checked for every recipient before anything is sent. One blocked number
+   * stops the whole message. See `allowCountries` in `sms-kit/countries`.
+   */
+  recipientGuard?: RecipientGuard;
   /** Time limit per HTTP request in milliseconds. Default: `30000`. */
   timeoutMs?: number;
 };
@@ -63,6 +78,32 @@ export async function dispatch<TConfig>(
     }
 
     const to = normalizeRecipients(message.to);
+    const blocked: BlockedRecipient[] = [];
+    for (const number of to) {
+      const verdict = settings.recipientGuard?.(number, adapter.id);
+      if (!verdict) continue;
+      blocked.push(
+        typeof verdict === "string"
+          ? { to: number, code: "RECIPIENT_BLOCKED", reason: verdict }
+          : { ...verdict, to: number }
+      );
+    }
+    if (blocked.length > 0) {
+      // One shared code when every number failed for the same reason.
+      const code = blocked.every((item) => item.code === blocked[0].code)
+        ? blocked[0].code
+        : "RECIPIENT_BLOCKED";
+      const shown = blocked
+        .slice(0, 5)
+        .map((item) => `${maskRecipient(item.to)}: ${item.reason}`);
+      if (blocked.length > shown.length) shown.push(`and ${blocked.length - shown.length} more`);
+      const scope = to.length > 1 ? ` to any of the ${to.length} recipients` : "";
+      const text = `Message not sent${scope}. ${shown.join("; ")}`;
+      return done(
+        failure(adapter.id, new SmsError(code, text, { blockedRecipients: blocked }).detail)
+      );
+    }
+
     const transport = createTransport(logger, timeoutMs);
     responses = transport.responses;
     logger.log("info", "Sending SMS", {

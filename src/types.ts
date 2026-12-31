@@ -1,6 +1,6 @@
 import type { SendSettings } from "./core/dispatch";
 import type { EnvSource } from "./core/env";
-import type { SmsErrorDetail } from "./core/errors";
+import type { BlockedRecipient, SmsErrorDetail } from "./core/errors";
 import type { ProviderResponse, RequestFn } from "./core/transport";
 
 /**
@@ -18,6 +18,23 @@ export type SmsProviderId =
   | "smsnetbd"
   | "bulksmsbd"
   | "automas";
+
+/**
+ * Decides whether a recipient may be messaged. Return a reason (a string, or
+ * details with a code) to block it, or `undefined` to allow it. See `allowCountries` in `sms-kit/countries`.
+ *
+ * @example
+ * ```ts
+ * import type { RecipientGuard } from "sms-kit";
+ *
+ * const onlyTestNumber: RecipientGuard = (number) =>
+ *   number === "+8801712345678" ? undefined : "not a test number";
+ * ```
+ */
+export type RecipientGuard = (
+  number: string,
+  provider: SmsProviderId
+) => string | Omit<BlockedRecipient, "to"> | undefined;
 
 /** Provider in a result. `"unknown"` when no provider could be determined. */
 export type SmsResponseProvider = SmsProviderId | "unknown";

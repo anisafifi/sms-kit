@@ -21,7 +21,7 @@ try {
       throw: true,
     });
     const code = await outputs[0].text();
-    const leaked = others.filter((marker) => code.includes(marker));
+    const leaked = [...others, "libphonenumber"].filter((marker) => code.includes(marker));
     if (leaked.length || !code.includes("TWILIO_")) {
       console.error(`${name}: tree shaking failed`, leaked);
       failed = true;

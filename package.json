@@ -56,6 +56,11 @@
       "import": "./dist/providers/twilio.mjs",
       "require": "./dist/providers/twilio.js"
     },
+    "./countries": {
+      "types": "./dist/countries.d.ts",
+      "import": "./dist/countries.mjs",
+      "require": "./dist/countries.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -127,6 +132,9 @@
       ],
       "twilio": [
         "./dist/providers/twilio.d.ts"
+      ],
+      "countries": [
+        "./dist/countries.d.ts"
       ]
     }
   },
@@ -134,7 +142,16 @@
   "devDependencies": {
     "@edge-runtime/vm": "^5.0.0",
     "@types/bun": "^1.5.0",
+    "libphonenumber-js": "^1.13.19",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "libphonenumber-js": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "libphonenumber-js": {
+      "optional": true
+    }
   }
 }

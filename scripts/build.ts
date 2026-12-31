@@ -4,7 +4,7 @@ import { rm } from "node:fs/promises";
 const providers = [...new Glob("src/providers/*.ts").scanSync()].filter(
   (file) => !file.endsWith("registry.ts")
 );
-const entrypoints = ["src/index.ts", ...providers];
+const entrypoints = ["src/index.ts", "src/countries.ts", ...providers];
 
 await rm("dist", { recursive: true, force: true });
 
@@ -18,6 +18,7 @@ for (const [format, ext, splitting] of [
     root: "src",
     outdir: "dist",
     target: "browser", // web-standard output, no Node shims
+    external: ["libphonenumber-js"],
     format,
     splitting,
     naming: { entry: `[dir]/[name].${ext}`, chunk: `chunk-[hash].${ext}` },

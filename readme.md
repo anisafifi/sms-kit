@@ -94,6 +94,32 @@ What can still differ: approved sender IDs, message length and Unicode pricing, 
 
 `createSms` and `sendSms` bundle every provider. For a smaller bundle, use `createSmsClient`.
 
+## Limit Destination Countries
+
+SMS prices depend on the destination. The optional helper blocks countries you did not list.
+
+```sh
+bun add libphonenumber-js
+```
+
+```ts
+import { createSms } from "sms-kit";
+import { allowCountries } from "sms-kit/countries";
+
+const sms = createSms({ env, recipientGuard: allowCountries(["BD"]) });
+// or: allowCountries(env.SMS_ALLOWED_COUNTRIES)  // "BD,IN"
+```
+
+- `recipientGuard` works with `createSms`, `createSmsClient` and `sendSms`.
+- If any recipient is blocked, nothing is sent. `error` explains why, for example:
+  `Message not sent. ****3456: United Kingdom (GB) is not an allowed country. Allowed: Bangladesh (BD).`
+- `errorDetail.code` is `COUNTRY_NOT_ALLOWED` or `COUNTRY_UNKNOWN`, and `errorDetail.blockedRecipients` lists each number with its reason. Those numbers are not masked.
+- Numbers without a country code are blocked. Bangladeshi `8801…` is accepted, and `01…` too except with Twilio.
+- An empty or unknown country list throws when the guard is created.
+- Without `recipientGuard`, every country is allowed.
+
+This limits where messages go, not how many are sent. For public forms such as OTP, also rate limit requests.
+
 ## Tree Shaking
 
 `sendSms` picks a provider by id, so it bundles all of them. To bundle only the one you use:
@@ -222,6 +248,9 @@ if (!result.success) {
 | `code` | Meaning |
 | --- | --- |
 | `INVALID_OPTIONS`, `INVALID_MESSAGE` | Bad input |
+| `COUNTRY_NOT_ALLOWED` | A number is in a country you did not allow |
+| `COUNTRY_UNKNOWN` | A number's country cannot be determined |
+| `RECIPIENT_BLOCKED` | Your own guard refused it, or reasons differ |
 | `MISSING_CONFIG` | A credential or setting is absent |
 | `UNSUPPORTED_PROVIDER`, `NOT_IMPLEMENTED` | Unknown id, or a scaffolded adapter |
 | `AUTH_FAILED` | Credentials or IP rejected |

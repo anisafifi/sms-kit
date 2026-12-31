@@ -1,5 +1,5 @@
 // Lets the same number work with every provider when you switch.
-const clean = (value: string) => value.replace(/[\s\-().]/g, "").replace(/^00/, "+");
+export const clean = (value: string) => value.replace(/[\s\-().]/g, "").replace(/^00/, "+");
 
 /** For Bangladeshi gateways: 8801XXXXXXXXX, no "+". */
 export function toBdFormat(number: string): string {

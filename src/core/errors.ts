@@ -2,6 +2,10 @@
  * Why a send failed.
  *
  * - `INVALID_OPTIONS`, `INVALID_MESSAGE`: bad input
+ * - `COUNTRY_NOT_ALLOWED`: a number is in a country you did not allow
+ * - `COUNTRY_UNKNOWN`: a number's country cannot be determined
+ * - `RECIPIENT_BLOCKED`: your own `recipientGuard` refused a number, or numbers
+ *   were blocked for different reasons
  * - `MISSING_CONFIG`: a credential or setting is absent
  * - `UNSUPPORTED_PROVIDER`, `NOT_IMPLEMENTED`: unknown id, or a scaffold
  * - `AUTH_FAILED`: credentials or IP rejected
@@ -16,6 +20,9 @@
 export type SmsErrorCode =
   | "INVALID_OPTIONS"
   | "INVALID_MESSAGE"
+  | "COUNTRY_NOT_ALLOWED"
+  | "COUNTRY_UNKNOWN"
+  | "RECIPIENT_BLOCKED"
   | "MISSING_CONFIG"
   | "UNSUPPORTED_PROVIDER"
   | "NOT_IMPLEMENTED"
@@ -29,6 +36,17 @@ export type SmsErrorCode =
   | "INVALID_RESPONSE"
   | "PARTIAL_FAILURE"
   | "UNKNOWN";
+
+/** One number refused by `recipientGuard`. */
+export type BlockedRecipient = {
+  /** The number as given. */
+  to: string;
+  code: "COUNTRY_NOT_ALLOWED" | "COUNTRY_UNKNOWN" | "RECIPIENT_BLOCKED";
+  /** Why it was refused, in words. */
+  reason: string;
+  /** ISO country code, when it could be determined. */
+  country?: string;
+};
 
 /**
  * Structured description of a failure.
@@ -56,9 +74,11 @@ export type SmsErrorDetail = {
   providerCode?: string;
   /** The provider's own error text. */
   providerMessage?: string;
+  /** Which numbers were refused and why. Set when `recipientGuard` blocks a send. */
+  blockedRecipients?: BlockedRecipient[];
 };
 
-type ErrorExtras = Pick<SmsErrorDetail, "statusCode" | "providerCode" | "providerMessage">;
+type ErrorExtras = Pick<SmsErrorDetail, "statusCode" | "providerCode" | "providerMessage" | "blockedRecipients">;
 
 /**
  * Error thrown by adapters. `send` turns it into `result.errorDetail`,
