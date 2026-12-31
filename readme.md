@@ -462,6 +462,44 @@ await sendSms({
 });
 ```
 
+## Releasing
+
+```sh
+bun run publish --patch   # or --minor, --major
+bun run publish --current # release the version already in package.json
+bun run publish --minor --dry-run
+```
+
+The script needs a clean, up-to-date `main`. It runs all checks, bumps the version, commits, tags and pushes. The tag starts [the publish workflow](.github/workflows/publish.yml), which publishes to npm and GitHub Packages and creates a GitHub release. If one registry fails, re-run the failed jobs.
+
+Use `bun run publish`, not `bun publish`, which uploads from your machine.
+
+### One-time setup
+
+On npmjs.com, open the `sms-kit` package settings and add a trusted publisher:
+
+| Field | Value |
+| --- | --- |
+| Publisher | GitHub Actions |
+| Organization or user | `anisafifi` |
+| Repository | `sms-kit` |
+| Workflow filename | `publish.yml` |
+| Environment | leave empty |
+| Allowed actions | tick **npm publish** |
+
+After the first successful release, delete the `NPM_TOKEN` secret and revoke that token on npm.
+
+### Installing from GitHub Packages
+
+The package is named `@anisafifi/sms-kit` there, and installing needs a GitHub token with `read:packages`, even for public packages. In `.npmrc`:
+
+```ini
+@anisafifi:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+```
+
+Imports then use `@anisafifi/sms-kit`. Most users should install `sms-kit` from npm.
+
 ## License
 
 This package is open-source and available under the MIT License.
