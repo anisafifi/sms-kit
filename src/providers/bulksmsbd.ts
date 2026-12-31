@@ -10,6 +10,22 @@ const ERROR_CODES: Record<string, SmsErrorCode> = {
   "1032": "AUTH_FAILED", // IP not whitelisted
 };
 
+/**
+ * BulkSMSBD adapter. Sends all recipients in one request.
+ *
+ * Env:
+ * - `BULKSMSBD_API_KEY` (required)
+ * - `BULKSMSBD_SENDER_ID` (required)
+ *
+ * @example
+ * ```ts
+ * import { createSmsClient } from "sms-kit";
+ * import { bulksmsbd } from "sms-kit/bulksmsbd";
+ *
+ * const sms = createSmsClient({ adapter: bulksmsbd, env });
+ * await sms.send({ to: ["01712345678"], message: "Hello" });
+ * ```
+ */
 export const bulksmsbd: ProviderAdapter<BulkSmsBdConfig> = {
   id: "bulksmsbd",
   async send({ message, config, env, request }) {

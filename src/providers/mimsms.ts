@@ -4,6 +4,23 @@ import { toBdFormat } from "../core/phone";
 import { basicAuth } from "../core/http";
 import { asRecord, missingConfig, rejection, unreadable, messageId } from "../core/provider";
 
+/**
+ * MiMSMS adapter. Sends all recipients in one request.
+ *
+ * Env:
+ * - `MIMSMS_USERNAME` (required)
+ * - `MIMSMS_API_KEY` (required)
+ * - `MIMSMS_SENDER_NAME` (required)
+ *
+ * @example
+ * ```ts
+ * import { createSmsClient } from "sms-kit";
+ * import { mimsms } from "sms-kit/mimsms";
+ *
+ * const sms = createSmsClient({ adapter: mimsms, env });
+ * await sms.send({ to: ["01712345678"], message: "Hello" });
+ * ```
+ */
 export const mimsms: ProviderAdapter<MimSmsConfig> = {
   id: "mimsms",
   async send({ message, config, env, request }) {

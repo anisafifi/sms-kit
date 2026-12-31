@@ -5,6 +5,23 @@ import { isSmsError, SmsError, type SmsErrorDetail } from "../core/errors";
 import { basicAuth } from "../core/http";
 import { asRecord, missingConfig, rejection, messageId } from "../core/provider";
 
+/**
+ * Twilio adapter. Sends one request per recipient.
+ *
+ * Env:
+ * - `TWILIO_ACCOUNT_SID` (required)
+ * - `TWILIO_AUTH_TOKEN` (required)
+ * - `TWILIO_FROM`: sender
+ *
+ * @example
+ * ```ts
+ * import { createSmsClient } from "sms-kit";
+ * import { twilio } from "sms-kit/twilio";
+ *
+ * const sms = createSmsClient({ adapter: twilio, env });
+ * await sms.send({ to: ["+8801712345678"], message: "Hello" });
+ * ```
+ */
 export const twilio: ProviderAdapter<TwilioConfig> = {
   id: "twilio",
   async send({ message, config, env, request }) {

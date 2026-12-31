@@ -3,6 +3,11 @@ import { createEnvReader } from "../core/env";
 import { SmsError } from "../core/errors";
 import { missingConfig } from "../core/provider";
 
+/**
+ * MessageBird adapter. **Scaffold only: it cannot send yet.**
+ *
+ * Checks `MESSAGEBIRD_API_KEY`, then returns `NOT_IMPLEMENTED`.
+ */
 export const messagebird: ProviderAdapter<MessageBirdConfig> = {
   id: "messagebird",
   async send({ config, env }) {

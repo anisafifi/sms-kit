@@ -49,8 +49,22 @@ export async function sendByProvider(options: Options): Promise<SmsResponse> {
 }
 
 /**
- * Sends through `options.provider`, or SMS_PROVIDER when it is omitted.
- * Convenient, but bundles every provider.
+ * Sends one message without creating a client. Bundles every provider.
+ *
+ * @param options - Message, plus provider (or `SMS_PROVIDER`), config, env, logger and timeout.
+ * @returns The result. The promise never rejects: check `success`.
+ *
+ * @example
+ * ```ts
+ * import { sendSms } from "sms-kit";
+ *
+ * const result = await sendSms({
+ *   provider: "bulksmsbd",
+ *   message: { to: ["01712345678"], message: "Hello" },
+ *   env,
+ * });
+ * if (!result.success) console.error(result.error);
+ * ```
  */
 export function sendSms<TProvider extends SmsProviderId>(
   options: SendSmsOptions<TProvider>

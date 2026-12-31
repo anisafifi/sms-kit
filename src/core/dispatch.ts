@@ -6,12 +6,15 @@ import { createTransport } from "./transport";
 import type { ProviderAdapter, SmsMessage, SmsResponse } from "../types";
 import { normalizeRecipients, validateMessage } from "./validation";
 
+/** Settings shared by every way of sending. */
 export type SendSettings<TConfig> = {
+  /** Provider settings. Anything omitted is read from env. */
   config?: TConfig;
+  /** Where to read settings from, before the runtime env. See {@link EnvSource}. */
   env?: EnvSource;
-  /** `true`, `false` or options. Default: on only if SMS_KIT_LOG=true. */
+  /** `true`, `false` or {@link LoggerOptions}. Default: on only if `SMS_KIT_LOG=true`. */
   logger?: boolean | LoggerOptions;
-  /** Per request. Default 30000. */
+  /** Time limit per HTTP request in milliseconds. Default: `30000`. */
   timeoutMs?: number;
 };
 

@@ -10,6 +10,22 @@ const ERROR_CODES: Record<string, SmsErrorCode> = {
   "417": "INSUFFICIENT_BALANCE",
 };
 
+/**
+ * sms.net.bd adapter. Sends all recipients in one request. Supports scheduling.
+ *
+ * Env:
+ * - `SMSNETBD_API_KEY` (required)
+ * - `SMSNETBD_SENDER_ID`: optional
+ *
+ * @example
+ * ```ts
+ * import { createSmsClient } from "sms-kit";
+ * import { smsnetbd } from "sms-kit/smsnetbd";
+ *
+ * const sms = createSmsClient({ adapter: smsnetbd, env });
+ * await sms.send({ to: ["01712345678"], message: "Hello" });
+ * ```
+ */
 export const smsnetbd: ProviderAdapter<SmsNetBdConfig> = {
   id: "smsnetbd",
   async send({ message, config, env, request }) {

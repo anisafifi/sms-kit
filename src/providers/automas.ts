@@ -3,6 +3,22 @@ import { createEnvReader } from "../core/env";
 import { toBdFormat } from "../core/phone";
 import { asRecord, missingConfig, rejection, unreadable } from "../core/provider";
 
+/**
+ * Automas adapter. Sends all recipients in one request. Returns no `messageId`.
+ *
+ * Env:
+ * - `AUTOMAS_API_KEY` (required)
+ * - `AUTOMAS_SENDER_ID`: optional
+ *
+ * @example
+ * ```ts
+ * import { createSmsClient } from "sms-kit";
+ * import { automas } from "sms-kit/automas";
+ *
+ * const sms = createSmsClient({ adapter: automas, env });
+ * await sms.send({ to: ["01712345678"], message: "Hello" });
+ * ```
+ */
 export const automas: ProviderAdapter<AutomasConfig> = {
   id: "automas",
   async send({ message, config, env, request }) {

@@ -3,6 +3,11 @@ import { createEnvReader } from "../core/env";
 import { SmsError } from "../core/errors";
 import { missingConfig } from "../core/provider";
 
+/**
+ * SMS.to adapter. **Scaffold only: it cannot send yet.**
+ *
+ * Checks `SMSTO_API_KEY`, then returns `NOT_IMPLEMENTED`.
+ */
 export const smsto: ProviderAdapter<SmsToConfig> = {
   id: "smsto",
   async send({ config, env }) {

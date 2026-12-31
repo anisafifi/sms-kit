@@ -1,16 +1,40 @@
 import type { EnvReader } from "./env";
 
+/** Log severity, lowest first. */
 export type LogLevel = "debug" | "info" | "warn" | "error";
+/** Development logs more detail than production. */
 export type LogMode = "development" | "production";
 
+/** One log record passed to a {@link LoggerOptions.sink}. */
 export type LogEntry = {
+  /** Severity. */
   level: LogLevel;
+  /** What happened. */
   message: string;
+  /** Mode the logger is in. */
   mode: LogMode;
+  /** ISO 8601 time. */
   timestamp: string;
+  /** Details such as provider, status and masked recipients. */
   context: Record<string, unknown>;
 };
 
+/**
+ * Logger settings.
+ *
+ * @example
+ * ```ts
+ * import { createSms } from "sms-kit";
+ *
+ * const sms = createSms({
+ *   logger: {
+ *     mode: "production",
+ *     level: "info",
+ *     sink: (entry) => console.log(entry.message, entry.context),
+ *   },
+ * });
+ * ```
+ */
 export type LoggerOptions = {
   /** Defaults to true when an options object is given. */
   enabled?: boolean;

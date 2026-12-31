@@ -4,16 +4,31 @@ import type { Logger } from "./logger";
 
 /** Exactly what the provider returned. */
 export type ProviderResponse = {
+  /** HTTP status code. */
   status: number;
+  /** HTTP status text. Often empty over HTTP/2. */
   statusText: string;
+  /** True for a 2xx status. The provider may still have rejected the message. */
   ok: boolean;
+  /** Response headers, with lower-case names. */
   headers: Record<string, string>;
   /** Unmodified response text. */
   body: string;
 };
 
-export type Exchange = ProviderResponse & { data: unknown };
+/** A {@link ProviderResponse} plus its parsed body in `data`. */
+export type Exchange = ProviderResponse & {
+  /** Body parsed as JSON, or the raw text when it is not JSON. */
+  data: unknown;
+};
 
+/**
+ * `fetch` wrapper given to adapters.
+ *
+ * @param url - Request URL. The query string is never logged.
+ * @param init - Standard `fetch` options. `signal` is replaced by the timeout.
+ * @param secrets - Values to keep out of logs and error messages.
+ */
 export type RequestFn = (
   url: string,
   init: RequestInit,

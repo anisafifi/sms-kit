@@ -22,6 +22,7 @@ Thanks for your interest in contributing to sms-kit!
    bun run test
    bun run build
    bun run check:treeshake
+   bun run check:docs
    ```
 
 ## Adding a Provider
@@ -34,6 +35,7 @@ Thanks for your interest in contributing to sms-kit!
 ## Coding Guidelines
 
 - Keep the public API simple and typed.
+- Give every public export and field a JSDoc comment. Its `ts` examples are type-checked.
 - Avoid external runtime dependencies.
 - Prefer small, focused provider adapters.
 - Add or update README examples when adding providers.

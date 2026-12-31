@@ -3,6 +3,11 @@ import { createEnvReader } from "../core/env";
 import { SmsError } from "../core/errors";
 import { missingConfig } from "../core/provider";
 
+/**
+ * BulkSMS adapter. **Scaffold only: it cannot send yet.**
+ *
+ * Checks `BULKSMS_TOKEN_ID` and `BULKSMS_TOKEN_SECRET`, then returns `NOT_IMPLEMENTED`.
+ */
 export const bulksms: ProviderAdapter<BulkSmsConfig> = {
   id: "bulksms",
   async send({ config, env }) {

@@ -3,6 +3,11 @@ import { createEnvReader } from "../core/env";
 import { SmsError } from "../core/errors";
 import { missingConfig } from "../core/provider";
 
+/**
+ * Textlocal adapter. **Scaffold only: it cannot send yet.**
+ *
+ * Checks `TEXTLOCAL_API_KEY`, then returns `NOT_IMPLEMENTED`.
+ */
 export const textlocal: ProviderAdapter<TextlocalConfig> = {
   id: "textlocal",
   async send({ config, env }) {

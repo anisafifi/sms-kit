@@ -23,6 +23,16 @@ const providers: {
   automas,
 };
 
+/**
+ * Returns the adapter for an id. Bundles every provider.
+ *
+ * @example
+ * ```ts
+ * import { createSmsClient, getProviderAdapter } from "sms-kit";
+ *
+ * const sms = createSmsClient({ adapter: getProviderAdapter("twilio") });
+ * ```
+ */
 export function getProviderAdapter<TProvider extends SmsProviderId>(
   providerId: TProvider
 ): ProviderAdapter<ProviderConfigMap[TProvider]> {
@@ -31,6 +41,7 @@ export function getProviderAdapter<TProvider extends SmsProviderId>(
 
 // A literal rather than Object.keys(providers), so importing the ids
 // does not drag every adapter into the bundle.
+/** Every provider id, including scaffolds. */
 export const providerIds: SmsProviderId[] = [
   "twilio",
   "messagebird",

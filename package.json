@@ -90,7 +90,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:treeshake": "bun scripts/check-treeshake.ts",
-    "prepublishOnly": "bun run typecheck && bun run test && bun run build && bun run check:treeshake"
+    "prepublishOnly": "bun run typecheck && bun run test && bun run build && bun run check:treeshake && bun run check:docs",
+    "check:docs": "bun scripts/check-docs.ts"
   },
   "engines": {
     "node": ">=18"

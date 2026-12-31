@@ -14,6 +14,7 @@ export type SingleEnvSource =
 /** A single source, or several checked in order (first match wins). */
 export type EnvSource = SingleEnvSource | readonly EnvSource[];
 
+/** Returns the value for a key, or `undefined` when unset or empty. */
 export type EnvReader = (key: string) => string | undefined;
 
 type Getter = { get(key: string): string | undefined };
@@ -66,7 +67,20 @@ function runtimeLookup(key: string): string | undefined {
   return undefined;
 }
 
-/** Explicit `source` wins; anything it lacks falls back to the runtime env. */
+/**
+ * Creates a lookup that checks `source` first, then `process.env`, `Bun.env`,
+ * `Netlify.env` and `Deno.env`. Useful inside custom adapters.
+ *
+ * @param source - Object, function, `get()` holder, or an array of them.
+ *
+ * @example
+ * ```ts
+ * import { createEnvReader } from "sms-kit";
+ *
+ * const read = createEnvReader([{ SMS_PROVIDER: "twilio" }, env]);
+ * read("SMS_PROVIDER"); // "twilio"
+ * ```
+ */
 export function createEnvReader(source?: EnvSource): EnvReader {
   return (key) =>
     (source ? lookup(source, key) : undefined) ?? runtimeLookup(key);
